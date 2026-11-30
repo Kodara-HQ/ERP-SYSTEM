@@ -20,6 +20,7 @@ declare -A TARGETS=(
   ["$SRC/bajogo-security-erp.conf"]=/etc/nginx/snippets/bajogo-security-erp.conf
   ["$SRC/bajogo-security-website.conf"]=/etc/nginx/snippets/bajogo-security-website.conf
   ["$SRC/bajogo-performance.conf"]=/etc/nginx/conf.d/bajogo-performance.conf
+  ["$SRC/bajogo-cloudflare-only.conf"]=/etc/nginx/snippets/bajogo-cloudflare-only.conf
 )
 
 mkdir -p "$BACKUP"

@@ -112,6 +112,14 @@ const writeLimit = rateLimit({
 
 export const websitePublicRouter = Router();
 
+// Public website reads may be kept by Cloudflare for a minute (and served stale for up to a day while it
+// fetches a fresh copy), so visitors are answered from Cloudflare's nearest server instead of the origin.
+// Browsers always check again. Photos set their own, longer caching below; form submissions are POSTs.
+websitePublicRouter.use((req, res, next) => {
+  if (req.method === 'GET') res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=86400');
+  next();
+});
+
 websitePublicRouter.get('/bootstrap', asyncRoute(async (_req, res) => {
   res.json({ data: await publicBootstrap() });
 }));

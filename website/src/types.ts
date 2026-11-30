@@ -145,3 +145,17 @@ export function phoneNumbers(phone: string | null | undefined): Array<{ label: s
     .filter(Boolean)
     .map((label) => ({ label, href: `tel:${label.replace(/\(0\)/g, '').replace(/[^\d+]/g, '')}` }));
 }
+
+const photoWidths = [320, 640, 960, 1280, 1920];
+
+/** A website photo at a given width. The server makes a smaller WebP copy, so phones don't download full-size originals. */
+export function sizedImage(url: string, width: number): string {
+  if (!url.startsWith('/api/v1/public/website/media/')) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}w=${width}`;
+}
+
+/** srcset listing every size the server offers; the browser picks the one that fits the screen. */
+export function imageSrcSet(url: string): string | undefined {
+  if (!url.startsWith('/api/v1/public/website/media/')) return undefined;
+  return photoWidths.map((width) => `${sizedImage(url, width)} ${width}w`).join(', ');
+}

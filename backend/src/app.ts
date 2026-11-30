@@ -1,4 +1,5 @@
 import cors from 'cors';
+import { trustedProxies } from './config/proxies';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
@@ -32,7 +33,7 @@ import { websitePublicRouter, websiteRouter } from './modules/website/website.ro
 
 export function createApp() {
   const app = express();
-  app.set('trust proxy', env.trustProxy);
+  app.set('trust proxy', trustedProxies(env.trustProxy));
   app.disable('x-powered-by');
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(cors({

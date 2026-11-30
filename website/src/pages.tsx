@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from './api';
 import { EmptyNote, EnquiryForm, GoldButton, LineButton, PageBanner, Photo, Prose, useSeo } from './Site';
 import { Band, delay, Eyebrow, FeatureGrid, Heading, Icon, RichText, SpecList, Steps, type Groups, type IconName } from './sections';
-import { availabilityLabels, categoryLabels, phoneNumbers, type ArticleCard, type Block, type GalleryCard, type HomeData, type Item, type ProductCard, type Vacancy } from './types';
+import { availabilityLabels, categoryLabels, imageSrcSet, phoneNumbers, sizedImage, type ArticleCard, type Block, type GalleryCard, type HomeData, type Item, type ProductCard, type Vacancy } from './types';
 
 export function HomePage() {
   const [data, setData] = useState<HomeData | null>(null);
@@ -21,7 +21,7 @@ export function HomePage() {
   return (
     <>
       <section className="relative min-h-[88vh] overflow-hidden bg-deep text-white">
-        {hero?.image ? <img src={hero.image.url} alt={hero.image.alt} className="kenburns absolute inset-0 h-full w-full object-cover" /> : null}
+        {hero?.image ? <img src={sizedImage(hero.image.url, 1280)} srcSet={imageSrcSet(hero.image.url)} sizes="100vw" fetchPriority="high" alt={hero.image.alt} className="kenburns absolute inset-0 h-full w-full object-cover" /> : null}
         <div className="absolute inset-0 bg-gradient-to-r from-deep via-deep/88 to-deep/20" />
         <div aria-hidden="true" className="drift pointer-events-none absolute -left-32 bottom-10 h-96 w-96 glow-gold" />
         <a href="#divisions" aria-label="Scroll to the business areas" className="nudge absolute bottom-24 left-1/2 hidden -translate-x-1/2 text-white/70 hover:text-gold md:block">
@@ -985,7 +985,7 @@ function Lightbox({ items, index, onChange, onClose }: { items: GalleryCard[]; i
           </button>
         ) : null}
         <figure key={item.id} className="page-enter flex max-h-full flex-col items-center" onClick={(event) => event.stopPropagation()}>
-          <img src={item.image.url} alt={item.image.alt} className="max-h-[72vh] max-w-full rounded-2xl object-contain shadow-2xl" />
+          <img src={sizedImage(item.image.url, 1920)} srcSet={imageSrcSet(item.image.url)} sizes="90vw" alt={item.image.alt} className="max-h-[72vh] max-w-full rounded-2xl object-contain shadow-2xl" />
           <figcaption className="mt-4 text-center text-white">
             <span className="block text-[11px] font-bold uppercase tracking-[0.2em] text-gold">{categoryLabels[item.category] ?? item.category}</span>
             <Caption text={item.caption || item.image.alt} className="mt-1 block font-display text-xl" />

@@ -591,6 +591,21 @@ export async function submitEnquiry(input: EnquiryInput, meta: { ipAddress: stri
   return { accepted: true, id: created, confirmationSent };
 }
 
+const CONFIRMATIONS_PER_ADDRESS_PER_DAY = 2;
+const CONFIRMATIONS_PER_HOUR = 40;
+
+/** Whether a confirmation email may go to this address. The enquiry itself is always saved. */
+async function confirmationAllowed(email: string): Promise<boolean> {
+  const row = await queryOne<RowDataPacket>(
+    pool,
+    `SELECT
+       (SELECT COUNT(*) FROM website_enquiries WHERE LOWER(email) = LOWER(?) AND created_at > DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 1 DAY)) AS for_address,
+       (SELECT COUNT(*) FROM website_enquiries WHERE created_at > DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 1 HOUR)) AS last_hour`,
+    [email],
+  );
+  return Number(row?.for_address ?? 0) <= CONFIRMATIONS_PER_ADDRESS_PER_DAY && Number(row?.last_hour ?? 0) <= CONFIRMATIONS_PER_HOUR;
+}
+
 function enquiryReference(id: number) {
   return `ENQ-${String(id).padStart(5, '0')}`;
 }
@@ -603,29 +618,30 @@ async function sendEnquiryEmails(id: number, input: EnquiryInput): Promise<boole
   const reference = enquiryReference(id);
   const contactLines = [settings?.phone ? `Phone: ${settings.phone}` : null, settings?.email ? `Email: ${settings.email}` : null, `Website: ${env.websitePublicUrl}`].filter(Boolean).join('\n');
 
-  const confirmation = sendMail({
-    to: input.email,
-    replyTo: settings?.email || undefined,
-    subject: `We have received your enquiry (${reference})`,
-    text: [
-      `Dear ${input.fullName},`,
-      '',
-      `Thank you for contacting ${company}. We have received your enquiry and a member of our team will get back to you as soon as possible.`,
-      '',
-      `Reference: ${reference}`,
-      `Subject: ${input.subject}`,
-      input.productOrService ? `Product or service: ${input.productOrService}` : null,
-      '',
-      'Your message:',
-      input.message,
-      '',
-      'If you need to add anything, simply reply to this email and quote the reference above.',
-      '',
-      'Kind regards,',
-      company,
-      contactLines,
-    ].filter((line) => line !== null).join('\n'),
-  });
+  // The confirmation goes to whatever address was typed into a public form, so it repeats nothing the
+  // visitor wrote (name, subject or message). Otherwise the form could be used to send anyone a message
+  // of a stranger's choosing from the company's address. It is also capped per address and per hour.
+  const confirmation = (await confirmationAllowed(input.email))
+    ? sendMail({
+      to: input.email,
+      replyTo: settings?.email || undefined,
+      subject: `We have received your enquiry (${reference})`,
+      text: [
+        'Hello,',
+        '',
+        `Thank you for contacting ${company}. We have received your enquiry and a member of our team will get back to you as soon as possible.`,
+        '',
+        `Reference: ${reference}`,
+        '',
+        'If you need to add anything, simply reply to this email and quote the reference above.',
+        'If you did not contact us, you can ignore this email.',
+        '',
+        'Kind regards,',
+        company,
+        contactLines,
+      ].join('\n'),
+    })
+    : Promise.resolve(false);
 
   const notifyTo = env.mail.enquiryNotifyTo || settings?.email;
   const notification = notifyTo

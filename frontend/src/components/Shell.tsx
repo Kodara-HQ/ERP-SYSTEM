@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Bell, ChevronDown, ChevronRight, LogOut, Menu, Search, X } from 'lucide-react';
 
 /** Sidebar groups that expand and collapse. Each opens on its own when you are on one of its pages. */
@@ -250,10 +250,21 @@ export function Shell() {
           </div>
         </header>
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {allowed ? <Outlet /> : <Navigate to="/" replace />}
+          {allowed ? <Suspense fallback={<PageLoading />}><Outlet /></Suspense> : <Navigate to="/" replace />}
         </main>
         <SiteFooter />
       </div>
+    </div>
+  );
+}
+
+/** Shown for the moment a page's code is still arriving. Most pages are already fetched in the background. */
+function PageLoading() {
+  return (
+    <div className="grid gap-3" aria-busy="true" aria-label="Loading page">
+      <div className="h-7 w-56 animate-pulse rounded bg-slate-200" />
+      <div className="h-24 animate-pulse rounded-lg bg-slate-100" />
+      <div className="h-24 animate-pulse rounded-lg bg-slate-100" />
     </div>
   );
 }

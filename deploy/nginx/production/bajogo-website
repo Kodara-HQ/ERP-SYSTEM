@@ -1,0 +1,98 @@
+# BAJOGO ENTERPRISE website — www.bajogoenterprise.com
+# The staff ERP is on bajogoenterprise.com (see bajogo-erp).
+# Live copy: /etc/nginx/sites-available/bajogo-website. Installed by deploy/apply-nginx.sh.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name www.bajogoenterprise.com;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type "text/plain";
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://www.bajogoenterprise.com$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name www.bajogoenterprise.com;
+
+    root /var/www/bajogo-erp/website/dist;
+    index index.html;
+
+    ssl_certificate /etc/letsencrypt/live/bajogoenterprise.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/bajogoenterprise.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:BAJOGO_SITE_SSL:10m;
+    ssl_session_timeout 1d;
+
+    client_max_body_size 10m;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type "text/plain";
+        try_files $uri =404;
+    }
+
+    # ERP pages opened on www are sent to the ERP's own address.
+    location ~ ^/(account|admin|approvals|company|company-overview|employees|executive|farm|finance|hr|inventory|legal|login|management|operations|organisation|payroll|procurement|registers|reports|settings|website)(/|$) {
+        return 301 https://bajogoenterprise.com$request_uri;
+    }
+
+    location /api/v1/public/ {
+        proxy_pass http://127.0.0.1:4100;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    location /api/ {
+        return 404;
+    }
+
+    location = /sitemap.xml {
+        proxy_pass http://127.0.0.1:4100/api/v1/public/website/sitemap.xml;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location = /robots.txt {
+        proxy_pass http://127.0.0.1:4100/api/v1/public/website/robots.txt;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /assets/ {
+        try_files $uri =404;
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location /brand/ {
+        try_files $uri =404;
+        expires 30d;
+        add_header Cache-Control "public";
+    }
+
+    # Videos and their posters. Nginx answers range requests, which Safari and iPhones need to play MP4.
+    location /media/ {
+        try_files $uri =404;
+        expires 30d;
+        add_header Cache-Control "public";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache";
+        include snippets/bajogo-security-website.conf;
+    }
+}

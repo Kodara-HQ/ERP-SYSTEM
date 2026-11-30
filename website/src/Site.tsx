@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { phoneNumbers, type Bootstrap, type Picture, type Settings } from './types';
+import { imageSrcSet, phoneNumbers, sizedImage, type Bootstrap, type Picture, type Settings } from './types';
 
 export function useSeo(title: string, description?: string | null, image?: string | null) {
   useEffect(() => {
@@ -26,11 +26,11 @@ export function useSeo(title: string, description?: string | null, image?: strin
   }, [title, description, image]);
 }
 
-export function Photo({ image, className = '' }: { image: Picture | null; className?: string }) {
+export function Photo({ image, className = '', sizes = '(min-width: 1024px) 50vw, 100vw' }: { image: Picture | null; className?: string; sizes?: string }) {
   if (!image) {
     return <div className={`bg-gradient-to-br from-forest to-deep ${className}`} />;
   }
-  return <img src={image.url} alt={image.alt} loading="lazy" className={`object-cover ${className}`} />;
+  return <img src={sizedImage(image.url, 960)} srcSet={imageSrcSet(image.url)} sizes={sizes} alt={image.alt} loading="lazy" decoding="async" className={`object-cover ${className}`} />;
 }
 
 export function GoldButton({ to, children }: { to: string; children: ReactNode }) {
@@ -363,7 +363,7 @@ function navClass({ isActive }: { isActive: boolean }) {
 export function PageBanner({ title, text, image }: { title: string; text?: string | null; image?: Picture | null }) {
   return (
     <section className="relative overflow-hidden bg-deep text-white">
-      {image ? <Photo image={image} className="kenburns absolute inset-0 h-full w-full opacity-45" /> : null}
+      {image ? <Photo image={image} sizes="100vw" className="kenburns absolute inset-0 h-full w-full opacity-45" /> : null}
       <div className="absolute inset-0 bg-gradient-to-r from-deep via-deep/85 to-forest/40" />
       <div aria-hidden="true" className="drift pointer-events-none absolute -right-24 -top-24 h-80 w-80 glow-gold" />
       <div aria-hidden="true" className="drift pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 glow-forest [animation-delay:-7s]" />

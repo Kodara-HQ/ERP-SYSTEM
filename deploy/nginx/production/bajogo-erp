@@ -1,0 +1,86 @@
+# BAJOGO ERP — bajogoenterprise.com (staff system). The public website is on www.
+# Live copy: /etc/nginx/sites-available/bajogo-erp. Installed by deploy/apply-nginx.sh.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name bajogoenterprise.com;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type "text/plain";
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name bajogoenterprise.com;
+
+    root /var/www/bajogo-erp/frontend/dist;
+    index index.html;
+
+    ssl_certificate /etc/letsencrypt/live/bajogoenterprise.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/bajogoenterprise.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:BAJOGO_SSL:10m;
+    ssl_session_timeout 1d;
+
+    client_max_body_size 10m;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        default_type "text/plain";
+        try_files $uri =404;
+    }
+
+    # Old website addresses that were on this domain before the site moved to www.
+    location ~ ^/(about|commodities|gold-buying|news|gallery|careers|contact)(/|$) {
+        return 301 https://www.bajogoenterprise.com$request_uri;
+    }
+
+    location ^~ /api/docs {
+        return 404;
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:4100;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+
+    # Built files carry a content hash in their names, so they never change and can be kept for a year.
+    location /assets/ {
+        try_files $uri =404;
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location /brand/ {
+        try_files $uri =404;
+        expires 30d;
+        add_header Cache-Control "public";
+    }
+
+    # The ERP is for staff only: ask search engines not to list it, so searches show the website.
+    location = /robots.txt {
+        default_type text/plain;
+        return 200 "User-agent: *\nDisallow: /\n";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache";
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        include snippets/bajogo-security-erp.conf;
+    }
+}

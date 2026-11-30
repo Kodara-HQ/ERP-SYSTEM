@@ -24,6 +24,27 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+declare global {
+  interface Window { __bajogoSession?: Promise<{ data: SessionUser } | null> }
+}
+
+/**
+ * Who is signed in, in one request: the server uses the access cookie or renews the session.
+ * public/boot.js usually started this request before the app loaded; it is used only once.
+ */
+let opening: Promise<SessionUser | null> | null = null;
+function openSession(): Promise<SessionUser | null> {
+  opening ??= (async () => {
+    const early = window.__bajogoSession;
+    window.__bajogoSession = undefined;
+    const response = early
+      ? await early
+      : await api<{ data: SessionUser }>('/v1/auth/session', { method: 'POST' }, false).catch(() => null);
+    return response?.data ?? null;
+  })();
+  return opening;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
@@ -34,7 +55,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    refreshUser()
+    openSession()
+      .then((sessionUser) => setUser(sessionUser))
       .catch(() => setUser(null))
       .finally(() => setReady(true));
   }, []);

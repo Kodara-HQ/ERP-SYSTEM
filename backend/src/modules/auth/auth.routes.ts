@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth } from '../../middleware/authenticate';
+import { ACCESS_COOKIE, authContextFromToken, requireAuth } from '../../middleware/authenticate';
 import { validate } from '../../middleware/validate';
 import { requestMeta } from '../../services/auditService';
 import { HttpError } from '../../utils/httpError';
@@ -74,6 +74,32 @@ authRouter.post('/logout', requireAuth, async (req, res, next) => {
     await logout(req.auth!, requestMeta(req));
     clearAuthCookies(res);
     res.json({ data: { signedOut: true } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Opening the ERP: returns the signed-in user in one request. Uses the access cookie when it is still
+ * valid, otherwise renews the session from the refresh cookie. Replaces the me → refresh → me sequence,
+ * which cost three round trips to the server every time the ERP was opened after a short break.
+ */
+authRouter.post('/session', async (req, res, next) => {
+  try {
+    if (req.get('x-bajogo-client') !== 'web') throw new HttpError(403, 'This request was rejected.', 'CSRF_REJECTED');
+    const accessToken = req.cookies?.[ACCESS_COOKIE];
+    let auth = typeof accessToken === 'string' && accessToken ? await authContextFromToken(accessToken).catch(() => null) : null;
+    if (!auth) {
+      const refreshToken = req.cookies?.[REFRESH_COOKIE];
+      if (typeof refreshToken !== 'string' || refreshToken.length < 20) {
+        throw new HttpError(401, 'Your session has expired. Sign in again.', 'SESSION_EXPIRED');
+      }
+      const meta = requestMeta(req);
+      const tokens = await refresh({ refreshToken, ipAddress: meta.ipAddress, userAgent: meta.userAgent });
+      setAuthCookies(res, tokens.accessToken, tokens.refreshToken);
+      auth = await authContextFromToken(tokens.accessToken);
+    }
+    res.json({ data: await publicProfile(auth) });
   } catch (error) {
     next(error);
   }

@@ -1,35 +1,116 @@
-import { type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, type ComponentType, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Shell } from './components/Shell';
 import { useAuth } from './lib/auth';
-import { ApprovalDetailPage, ApprovalsPage } from './pages/ApprovalsPage';
-import { AuditPage } from './pages/AuditPage';
 import { ForgotPasswordPage, LoginPage, PasswordPage, ResetPasswordPage } from './pages/AuthPages';
-import { ChangeRequestsPage } from './pages/ChangeRequestsPage';
-import { CompanyPage } from './pages/CompanyPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { CompanyOverviewPage, GovernancePage, ManagementPage, RegisterPage, RegistersIndexPage } from './pages/ManagementPages';
-import { FarmCropsPage, FarmDailyPage, FarmHarvestsPage, FarmInspectionsPage, FarmLocationsPage, FarmOverviewPage, FarmRecordPage, FarmSchedulePage, FarmTargetsPage, FarmTeamsPage, FarmYieldPage } from './pages/FarmPages';
-import { FarmDispatchPage, FarmEquipmentPage, FarmIncidentsPage, FarmInputsPage, FarmPendingPage, FarmProducePage, FarmReportsPage, FarmRequestsPage, HaulagePage } from './pages/FarmPages2';
-import { EmployeeDetailPage, EmployeesPage } from './pages/EmployeesPage';
-import { AttendancePage, HrReportsPage, LeavePage, LifecyclePage, RecruitmentPage } from './pages/HrPages';
-import { BudgetsPage, FinanceReportsPage, LedgerPage, PaymentsPage } from './pages/FinancePages';
-import { InventoryPage, OrdersPage, RequisitionsPage, StockReportsPage, SuppliersPage } from './pages/SupplyPages';
-import { BranchesPage, DepartmentsPage, LocationsPage, PositionsPage } from './pages/OrganisationPages';
-import { RolesPage } from './pages/RolesPage';
-import { UsersPage } from './pages/UsersPage';
-import { PrivacyPage, TermsPage } from './pages/LegalPages';
-import { LegalPage } from './pages/LegalPage';
-import { OperationsPage } from './pages/OperationsPage';
-import { ExecutivePage } from './pages/ExecutivePage';
-import { ReportsPage } from './pages/ReportsPage';
-import { PayrollPage } from './pages/PayrollPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { WorkflowsPage } from './pages/WorkflowsPage';
-import { WebsiteAdminPage, WebsiteApplicationsPage, WebsiteEnquiriesPage } from './pages/WebsiteAdmin';
+
+/** A page loaded on demand, so opening the ERP only downloads the code for the page being shown. */
+function lazyPage<M>(load: () => Promise<M>, name: keyof M) {
+  return lazy(() => load().then((module) => ({ default: module[name] as ComponentType })));
+}
+
+const loadApprovalsPage = () => import('./pages/ApprovalsPage');
+const ApprovalDetailPage = lazyPage(loadApprovalsPage, 'ApprovalDetailPage');
+const ApprovalsPage = lazyPage(loadApprovalsPage, 'ApprovalsPage');
+const loadAuditPage = () => import('./pages/AuditPage');
+const AuditPage = lazyPage(loadAuditPage, 'AuditPage');
+const loadChangeRequestsPage = () => import('./pages/ChangeRequestsPage');
+const ChangeRequestsPage = lazyPage(loadChangeRequestsPage, 'ChangeRequestsPage');
+const loadCompanyPage = () => import('./pages/CompanyPage');
+const CompanyPage = lazyPage(loadCompanyPage, 'CompanyPage');
+const loadDashboardPage = () => import('./pages/DashboardPage');
+const DashboardPage = lazyPage(loadDashboardPage, 'DashboardPage');
+const loadManagementPages = () => import('./pages/ManagementPages');
+const CompanyOverviewPage = lazyPage(loadManagementPages, 'CompanyOverviewPage');
+const GovernancePage = lazyPage(loadManagementPages, 'GovernancePage');
+const ManagementPage = lazyPage(loadManagementPages, 'ManagementPage');
+const RegisterPage = lazyPage(loadManagementPages, 'RegisterPage');
+const RegistersIndexPage = lazyPage(loadManagementPages, 'RegistersIndexPage');
+const loadFarmPages = () => import('./pages/FarmPages');
+const FarmCropsPage = lazyPage(loadFarmPages, 'FarmCropsPage');
+const FarmDailyPage = lazyPage(loadFarmPages, 'FarmDailyPage');
+const FarmHarvestsPage = lazyPage(loadFarmPages, 'FarmHarvestsPage');
+const FarmInspectionsPage = lazyPage(loadFarmPages, 'FarmInspectionsPage');
+const FarmLocationsPage = lazyPage(loadFarmPages, 'FarmLocationsPage');
+const FarmOverviewPage = lazyPage(loadFarmPages, 'FarmOverviewPage');
+const FarmRecordPage = lazyPage(loadFarmPages, 'FarmRecordPage');
+const FarmSchedulePage = lazyPage(loadFarmPages, 'FarmSchedulePage');
+const FarmTargetsPage = lazyPage(loadFarmPages, 'FarmTargetsPage');
+const FarmTeamsPage = lazyPage(loadFarmPages, 'FarmTeamsPage');
+const FarmYieldPage = lazyPage(loadFarmPages, 'FarmYieldPage');
+const loadFarmPages2 = () => import('./pages/FarmPages2');
+const FarmDispatchPage = lazyPage(loadFarmPages2, 'FarmDispatchPage');
+const FarmEquipmentPage = lazyPage(loadFarmPages2, 'FarmEquipmentPage');
+const FarmIncidentsPage = lazyPage(loadFarmPages2, 'FarmIncidentsPage');
+const FarmInputsPage = lazyPage(loadFarmPages2, 'FarmInputsPage');
+const FarmPendingPage = lazyPage(loadFarmPages2, 'FarmPendingPage');
+const FarmProducePage = lazyPage(loadFarmPages2, 'FarmProducePage');
+const FarmReportsPage = lazyPage(loadFarmPages2, 'FarmReportsPage');
+const FarmRequestsPage = lazyPage(loadFarmPages2, 'FarmRequestsPage');
+const HaulagePage = lazyPage(loadFarmPages2, 'HaulagePage');
+const loadEmployeesPage = () => import('./pages/EmployeesPage');
+const EmployeeDetailPage = lazyPage(loadEmployeesPage, 'EmployeeDetailPage');
+const EmployeesPage = lazyPage(loadEmployeesPage, 'EmployeesPage');
+const loadHrPages = () => import('./pages/HrPages');
+const AttendancePage = lazyPage(loadHrPages, 'AttendancePage');
+const HrReportsPage = lazyPage(loadHrPages, 'HrReportsPage');
+const LeavePage = lazyPage(loadHrPages, 'LeavePage');
+const LifecyclePage = lazyPage(loadHrPages, 'LifecyclePage');
+const RecruitmentPage = lazyPage(loadHrPages, 'RecruitmentPage');
+const loadFinancePages = () => import('./pages/FinancePages');
+const BudgetsPage = lazyPage(loadFinancePages, 'BudgetsPage');
+const FinanceReportsPage = lazyPage(loadFinancePages, 'FinanceReportsPage');
+const LedgerPage = lazyPage(loadFinancePages, 'LedgerPage');
+const PaymentsPage = lazyPage(loadFinancePages, 'PaymentsPage');
+const loadSupplyPages = () => import('./pages/SupplyPages');
+const InventoryPage = lazyPage(loadSupplyPages, 'InventoryPage');
+const OrdersPage = lazyPage(loadSupplyPages, 'OrdersPage');
+const RequisitionsPage = lazyPage(loadSupplyPages, 'RequisitionsPage');
+const StockReportsPage = lazyPage(loadSupplyPages, 'StockReportsPage');
+const SuppliersPage = lazyPage(loadSupplyPages, 'SuppliersPage');
+const loadOrganisationPages = () => import('./pages/OrganisationPages');
+const BranchesPage = lazyPage(loadOrganisationPages, 'BranchesPage');
+const DepartmentsPage = lazyPage(loadOrganisationPages, 'DepartmentsPage');
+const LocationsPage = lazyPage(loadOrganisationPages, 'LocationsPage');
+const PositionsPage = lazyPage(loadOrganisationPages, 'PositionsPage');
+const loadRolesPage = () => import('./pages/RolesPage');
+const RolesPage = lazyPage(loadRolesPage, 'RolesPage');
+const loadUsersPage = () => import('./pages/UsersPage');
+const UsersPage = lazyPage(loadUsersPage, 'UsersPage');
+const loadLegalPages = () => import('./pages/LegalPages');
+const PrivacyPage = lazyPage(loadLegalPages, 'PrivacyPage');
+const TermsPage = lazyPage(loadLegalPages, 'TermsPage');
+const loadLegalPage = () => import('./pages/LegalPage');
+const LegalPage = lazyPage(loadLegalPage, 'LegalPage');
+const loadOperationsPage = () => import('./pages/OperationsPage');
+const OperationsPage = lazyPage(loadOperationsPage, 'OperationsPage');
+const loadExecutivePage = () => import('./pages/ExecutivePage');
+const ExecutivePage = lazyPage(loadExecutivePage, 'ExecutivePage');
+const loadReportsPage = () => import('./pages/ReportsPage');
+const ReportsPage = lazyPage(loadReportsPage, 'ReportsPage');
+const loadPayrollPage = () => import('./pages/PayrollPage');
+const PayrollPage = lazyPage(loadPayrollPage, 'PayrollPage');
+const loadSettingsPage = () => import('./pages/SettingsPage');
+const SettingsPage = lazyPage(loadSettingsPage, 'SettingsPage');
+const loadWorkflowsPage = () => import('./pages/WorkflowsPage');
+const WorkflowsPage = lazyPage(loadWorkflowsPage, 'WorkflowsPage');
+const loadWebsiteAdmin = () => import('./pages/WebsiteAdmin');
+const WebsiteAdminPage = lazyPage(loadWebsiteAdmin, 'WebsiteAdminPage');
+const WebsiteApplicationsPage = lazyPage(loadWebsiteAdmin, 'WebsiteApplicationsPage');
+const WebsiteEnquiriesPage = lazyPage(loadWebsiteAdmin, 'WebsiteEnquiriesPage');
+
+/** After the first page is on screen, fetch the other pages quietly so later clicks open at once. */
+export function prefetchPages(): void {
+  for (const load of [loadApprovalsPage, loadAuditPage, loadChangeRequestsPage, loadCompanyPage, loadDashboardPage, loadManagementPages, loadFarmPages, loadFarmPages2, loadEmployeesPage, loadHrPages, loadFinancePages, loadSupplyPages, loadOrganisationPages, loadRolesPage, loadUsersPage, loadLegalPages, loadLegalPage, loadOperationsPage, loadExecutivePage, loadReportsPage, loadPayrollPage, loadSettingsPage, loadWorkflowsPage, loadWebsiteAdmin]) load().catch(() => undefined);
+}
 
 function Guard({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth();
+  useEffect(() => {
+    if (!user) return;
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500));
+    idle(() => prefetchPages());
+  }, [user]);
   if (!ready) {
     return <div className="grid min-h-screen place-items-center text-sm text-slate-500">Loading BAJOGO ERP…</div>;
   }
@@ -40,6 +121,7 @@ function Guard({ children }: { children: ReactNode }) {
 
 export function App() {
   return (
+    <Suspense fallback={null}>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -113,5 +195,6 @@ export function App() {
         <Route path="/website/applications" element={<WebsiteApplicationsPage />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }

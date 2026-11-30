@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { imageVariant, pickWidth } from '../../services/imageVariants';
 import rateLimit from 'express-rate-limit';
 import { env } from '../../config/env';
 import { asyncRoute } from '../../middleware/asyncHandler';
@@ -170,7 +171,19 @@ websitePublicRouter.post('/vacancies/:slug/applications', env.isTest ? (_req, _r
 }));
 
 websitePublicRouter.get('/media/:id', validate({ params: idParamSchema }), asyncRoute(async (req, res) => {
-  sendFile(res, await publicMedia(Number(req.params.id)), 'public, max-age=86400');
+  const original = await publicMedia(Number(req.params.id));
+  // A URL carrying the content hash (?v=) never changes, so browsers and Cloudflare may keep it for a year.
+  const version = typeof req.query.v === 'string' ? req.query.v.slice(0, 12) : '';
+  const cache = version ? 'public, max-age=31536000, immutable' : 'public, max-age=86400';
+  const width = pickWidth(req.query.w);
+  if (!width) {
+    sendFile(res, original, cache);
+    return;
+  }
+  const acceptsWebp = /image\/webp/i.test(req.get('accept') ?? '');
+  const variant = await imageVariant(`${req.params.id}:${version}`, original, width, acceptsWebp);
+  res.setHeader('Vary', 'Accept');
+  sendFile(res, { ...original, ...variant }, cache);
 }));
 
 websitePublicRouter.get('/sitemap.xml', asyncRoute(async (_req, res) => {

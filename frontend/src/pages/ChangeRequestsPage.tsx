@@ -51,7 +51,7 @@ export function ChangeRequestsPage() {
       <PageHeader title="Organisational change requests" description="Managers can ask for a department or position. Only a system administrator can implement it, and not their own request." />
       {submit.isError || decide.isError ? <div className="mb-4"><ErrorText>{(submit.error || decide.error) instanceof ApiError ? ((submit.error || decide.error) as ApiError).message : 'The request failed.'}</ErrorText></div> : null}
       {can('organisation.request_change') ? (
-        <form className="mb-5 grid gap-3 rounded-lg border border-line bg-white p-4 md:grid-cols-2" onSubmit={form.handleSubmit((values) => submit.mutate(values))}>
+        <form className="mb-5 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 md:grid-cols-2" onSubmit={form.handleSubmit((values) => submit.mutate(values))}>
           <Field label="Change"><select className={controlClass} {...form.register('changeType')}><option value="create_department">New department</option><option value="create_position">New position</option></select></Field>
           <Field label="Code"><input className={controlClass} {...form.register('code', { required: true })} /></Field>
           <Field label="Name or title"><input className={controlClass} {...form.register('name', { required: true })} /></Field>
@@ -59,7 +59,7 @@ export function ChangeRequestsPage() {
           <div className="md:col-span-2"><Button type="submit">Submit request</Button></div>
         </form>
       ) : null}
-      <div className="overflow-hidden rounded-lg border border-line bg-white">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
         <table className="min-w-full text-left text-sm">
           <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500"><tr>{['Reference', 'Type', 'Requested by', 'Status', ''].map((header) => <th key={header} className="px-4 py-3">{header}</th>)}</tr></thead>
           <tbody>

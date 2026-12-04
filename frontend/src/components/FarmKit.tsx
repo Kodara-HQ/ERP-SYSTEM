@@ -286,7 +286,7 @@ export function PeriodPicker({ value, onChange }: { value: PeriodValue; onChange
   const options: Array<[Period, string]> = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['quarter', 'This quarter'], ['year', 'This year'], ['custom', 'Custom']];
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="flex flex-wrap rounded-lg border border-line bg-white p-0.5">
+      <div className="flex flex-wrap rounded-2xl border border-line bg-white shadow-sm p-0.5">
         {options.map(([key, text]) => (
           <button key={key} type="button" onClick={() => onChange({ ...value, period: key })}
             className={`rounded-md px-3 py-1.5 text-sm font-semibold ${value.period === key ? 'bg-pine text-cream' : 'text-slate-600 hover:bg-canvas'}`}>{text}</button>

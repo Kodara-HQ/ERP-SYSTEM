@@ -64,7 +64,7 @@ export function LedgerPage() {
     <section>
       <PageHeader title="Ledger" description="Every journal must balance. A posted amount stays in the books. A correction is a reversing journal, not an edit." />
       {can('finance.manage') ? (
-        <form className="mb-6 grid gap-3 rounded-lg border border-line bg-white p-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); post.mutate(); }}>
+        <form className="mb-6 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); post.mutate(); }}>
           <Field label="Date"><input className={controlClass} type="date" value={date} onChange={(event) => setDate(event.target.value)} /></Field>
           <Field label="Amount"><input className={controlClass} value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
           <Field label="Debit account">
@@ -87,7 +87,7 @@ export function LedgerPage() {
       <h2 className="mb-2 font-semibold">Chart of accounts</h2>
       <div className="mb-6 grid gap-2">
         {(accounts.data?.data ?? []).map((row) => (
-          <article key={row.id} className="flex items-center justify-between rounded-lg border border-line bg-white px-4 py-3 text-sm">
+          <article key={row.id} className="flex items-center justify-between rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">
             <span>{row.code} · {row.name}</span>
             <Badge value={row.accountType} />
           </article>
@@ -96,7 +96,7 @@ export function LedgerPage() {
       <h2 className="mb-2 font-semibold">Journals</h2>
       <div className="grid gap-2">
         {(journals.data?.data ?? []).map((row) => (
-          <article key={row.id} className="rounded-lg border border-line bg-white px-4 py-3 text-sm">
+          <article key={row.id} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">
             {row.referenceNumber} · {row.journalDate} · {row.description} · {row.debit.toFixed(2)}
           </article>
         ))}
@@ -146,7 +146,7 @@ export function PaymentsPage() {
       <PageHeader title="Payments" description="A payment follows the payment route: the department manager, accounts verification, then the CEO. Accounts posts the journal only after that approval." />
       {error ? <div className="mb-4"><ErrorText>{error}</ErrorText></div> : null}
       {can('finance.request') || can('finance.manage') ? (
-        <form className="mb-6 grid gap-3 rounded-lg border border-line bg-white p-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); submit.mutate(); }}>
+        <form className="mb-6 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); submit.mutate(); }}>
           <Field label="Payee"><input className={controlClass} value={payee} onChange={(event) => setPayee(event.target.value)} /></Field>
           <Field label="Amount"><input className={controlClass} value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
           <Field label="Expense account">
@@ -167,7 +167,7 @@ export function PaymentsPage() {
       ) : null}
       <div className="grid gap-3">
         {(payments.data?.data ?? []).map((row) => (
-          <article key={row.id} className="rounded-lg border border-line bg-white p-4">
+          <article key={row.id} className="rounded-2xl border border-line bg-white shadow-sm p-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{row.referenceNumber}</span>
               <Badge value={row.status} />
@@ -210,7 +210,7 @@ export function BudgetsPage() {
   return (
     <section>
       <PageHeader title="Budgets" description="A department budget is verified by accounts and approved by the CEO. The report compares the approved amount with the expense posted to that account." />
-      <form className="mb-6 grid gap-3 rounded-lg border border-line bg-white p-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); submit.mutate(); }}>
+      <form className="mb-6 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); submit.mutate(); }}>
         <Field label="Department">
           <select className={controlClass} value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
             <option value="">Choose</option>
@@ -231,7 +231,7 @@ export function BudgetsPage() {
       </form>
       <div className="grid gap-2">
         {(budgets.data?.data ?? []).map((row) => (
-          <article key={row.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white px-4 py-3 text-sm">
+          <article key={row.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">
             <span className="font-semibold">{row.referenceNumber}</span>
             <Badge value={row.status} />
             <span>{row.budgetYear} · {row.amount.toFixed(2)} · {row.purpose}</span>
@@ -297,23 +297,23 @@ export function FinanceReportsPage() {
       {data ? (
         <>
           <div className="mb-4 grid gap-3 sm:grid-cols-3">
-            <article className="rounded-lg border border-line bg-white px-4 py-4"><div className="text-sm text-slate-500">Income</div><div className="mt-1 text-2xl font-semibold">{data.profitAndLoss.income.toFixed(2)}</div></article>
-            <article className="rounded-lg border border-line bg-white px-4 py-4"><div className="text-sm text-slate-500">Expense</div><div className="mt-1 text-2xl font-semibold">{data.profitAndLoss.expense.toFixed(2)}</div></article>
-            <article className="rounded-lg border border-line bg-white px-4 py-4"><div className="text-sm text-slate-500">Net</div><div className="mt-1 text-2xl font-semibold">{data.profitAndLoss.net.toFixed(2)}</div></article>
+            <article className="rounded-2xl border border-line bg-white shadow-sm px-4 py-4"><div className="text-sm text-slate-500">Income</div><div className="mt-1 text-2xl font-semibold">{data.profitAndLoss.income.toFixed(2)}</div></article>
+            <article className="rounded-2xl border border-line bg-white shadow-sm px-4 py-4"><div className="text-sm text-slate-500">Expense</div><div className="mt-1 text-2xl font-semibold">{data.profitAndLoss.expense.toFixed(2)}</div></article>
+            <article className="rounded-2xl border border-line bg-white shadow-sm px-4 py-4"><div className="text-sm text-slate-500">Net</div><div className="mt-1 text-2xl font-semibold">{data.profitAndLoss.net.toFixed(2)}</div></article>
           </div>
           <h2 className="mb-2 font-semibold">Departmental expenditure</h2>
           <div className="mb-4 grid gap-2">
-            {data.departmentalExpenditure.map((row) => <article key={row.department} className="rounded-lg border border-line bg-white px-4 py-3 text-sm">{row.department} · {row.amount.toFixed(2)}</article>)}
+            {data.departmentalExpenditure.map((row) => <article key={row.department} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">{row.department} · {row.amount.toFixed(2)}</article>)}
             {data.departmentalExpenditure.length === 0 ? <p className="text-sm text-slate-500">No departmental expense in this period.</p> : null}
           </div>
           <h2 className="mb-2 font-semibold">Payables</h2>
           <div className="mb-4 grid gap-2">
-            {data.payables.map((row) => <article key={row.invoiceNumber} className="rounded-lg border border-line bg-white px-4 py-3 text-sm">{row.name} · {row.invoiceNumber} · {row.outstanding.toFixed(2)}</article>)}
+            {data.payables.map((row) => <article key={row.invoiceNumber} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">{row.name} · {row.invoiceNumber} · {row.outstanding.toFixed(2)}</article>)}
             {data.payables.length === 0 ? <p className="text-sm text-slate-500">No open supplier balances.</p> : null}
           </div>
           <h2 className="mb-2 font-semibold">Receivables</h2>
           <div className="grid gap-2">
-            {data.receivables.map((row) => <article key={row.referenceNumber} className="rounded-lg border border-line bg-white px-4 py-3 text-sm">{row.name} · {row.referenceNumber} · {row.outstanding.toFixed(2)}</article>)}
+            {data.receivables.map((row) => <article key={row.referenceNumber} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">{row.name} · {row.referenceNumber} · {row.outstanding.toFixed(2)}</article>)}
             {data.receivables.length === 0 ? <p className="text-sm text-slate-500">No open customer balances.</p> : null}
           </div>
         </>

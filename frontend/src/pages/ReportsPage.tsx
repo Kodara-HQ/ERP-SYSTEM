@@ -73,7 +73,7 @@ export function ReportsPage() {
         description="Choose the report you need and the period it should cover. Figures come straight from the company records, and every report can be downloaded or printed."
       />
 
-      <div className="mb-4 grid gap-4 rounded-lg border border-line bg-white p-4 print:hidden">
+      <div className="mb-4 grid gap-4 rounded-2xl border border-line bg-white shadow-sm p-4 print:hidden">
         <div className="grid gap-4 md:grid-cols-[1.2fr_1fr_1fr]">
           <Field label="Report">
             <select className={controlClass} value={type} onChange={(event) => setType(event.target.value)}>
@@ -106,7 +106,7 @@ export function ReportsPage() {
       {options.isError ? <ErrorText>{options.error instanceof ApiError ? options.error.message : 'Reports could not be loaded.'}</ErrorText> : null}
 
       {type && validRange ? (
-        <article className="rounded-lg border border-line bg-white">
+        <article className="rounded-2xl border border-line bg-white shadow-sm">
           <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
             <div>
               <h2 className="text-xl font-semibold text-ink">{chosen?.name ?? 'Report'}</h2>

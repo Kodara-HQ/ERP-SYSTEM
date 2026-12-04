@@ -1,54 +1,110 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+/*
+ * Shared building blocks. The layout follows the Zentrix HR interface; every colour is a BAJOGO
+ * token from tailwind.config.js (navy, pine, cream, khaki, olive, line, canvas, ink).
+ */
 
 export function Button({
   variant = 'primary',
+  small = false,
   className = '',
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'ghost' }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'navy'; small?: boolean }) {
   const styles = {
     primary: 'bg-pine text-cream hover:bg-navy',
-    secondary: 'border border-line bg-white text-ink hover:bg-cream',
-    danger: 'bg-[#8d2f2f] text-white hover:bg-[#742626]',
-    ghost: 'text-slate-600 hover:bg-slate-100',
+    navy: 'bg-navy text-cream hover:bg-ink',
+    secondary: 'border border-line bg-white text-ink hover:bg-canvas',
+    danger: 'border border-[#e7c7c7] bg-white text-[#8d2f2f] hover:bg-[#fdf6f6]',
+    ghost: 'text-slate-600 hover:bg-canvas',
   }[variant];
   return (
     <button
-      className={`inline-flex h-10 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${small ? 'h-8 px-2.5 text-sm' : 'h-10 px-3.5 text-sm'} ${styles} ${className}`}
       {...props}
     />
   );
 }
 
-export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+export function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block text-sm">
       <span className="mb-1.5 block font-semibold text-slate-700">{label}</span>
       {children}
+      {hint && !error ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
       {error ? <span className="mt-1 block text-xs text-[#8d2f2f]">{error}</span> : null}
     </label>
   );
 }
 
-export const controlClass = 'h-10 w-full rounded-md border border-line bg-white px-3 text-sm outline-none focus:border-pine';
+export const controlClass = 'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none transition-colors focus:border-pine';
 
-export function Badge({ value }: { value: string }) {
-  const tone = value === 'active' || value === 'implemented' || value === 'approved' || value === 'received' || value === 'issued' || value === 'ordered'
-    ? 'bg-khaki text-navy'
-    : value === 'inactive' || value === 'rejected' || value === 'disabled' || value === 'exited'
-      ? 'bg-cream text-olive'
-      : value === 'confidential' || value === 'restricted' || value === 'locked' || value === 'submitted'
-        ? 'bg-pine text-cream'
-        : 'bg-cream text-pine';
-  return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${tone}`}>{value.replaceAll('_', ' ')}</span>;
+export type Tone = 'neutral' | 'good' | 'waiting' | 'bad' | 'info' | 'strong';
+
+const toneClass: Record<Tone, string> = {
+  neutral: 'bg-cream text-pine ring-1 ring-inset ring-khaki/60',
+  good: 'bg-[#e6eedb] text-[#3f5a2a]',
+  waiting: 'bg-[#f6ecd0] text-[#7a5a1c]',
+  bad: 'bg-[#f8e3df] text-[#8d2f2f]',
+  info: 'bg-khaki/70 text-navy',
+  strong: 'bg-pine text-cream',
+};
+
+const goodStates = new Set([
+  'active', 'approved', 'implemented', 'received', 'issued', 'ordered', 'completed', 'paid', 'fulfilled',
+  'present', 'open', 'published', 'cleared', 'hired', 'final', 'closed_ok', 'resolved', 'delivered', 'met',
+]);
+const waitingStates = new Set([
+  'pending', 'pending_approval', 'pending_review', 'under_approval', 'submitted', 'draft', 'returned',
+  'returned_for_correction', 'returned_to_hr', 'in_review', 'in_progress', 'processing', 'awaiting_ceo',
+  'under_accounts_review', 'submitted_to_accounts', 'submitted_for_ceo', 'planned', 'scheduled', 'requested',
+  'partial', 'outstanding', 'in_transit', 'waiting', 'shortlisted', 'probation', 'late',
+]);
+const badStates = new Set([
+  'rejected', 'cancelled', 'failed', 'disabled', 'exited', 'inactive', 'absent', 'overdue', 'terminated', 'suspended', 'expired',
+]);
+const strongStates = new Set(['confidential', 'restricted', 'locked']);
+
+/** The colour a status should carry: green when done, amber while waiting, red when stopped. */
+export function statusTone(value?: string | null): Tone {
+  if (!value) return 'neutral';
+  const key = value.toLowerCase();
+  if (strongStates.has(key)) return 'strong';
+  if (goodStates.has(key)) return 'good';
+  if (badStates.has(key)) return 'bad';
+  if (waitingStates.has(key)) return 'waiting';
+  return 'neutral';
 }
 
-export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+/** A status chip. Pass `value` for a status word, or `tone` and children for anything else. */
+export function Badge({ value, tone, children }: { value?: string; tone?: Tone; children?: ReactNode }) {
+  const resolved = tone ?? statusTone(value);
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-navy/50 p-4 sm:items-center" onMouseDown={onClose}>
-      <div className="w-full max-w-xl rounded-lg bg-white shadow-card" onMouseDown={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button className="text-sm text-slate-500" onClick={onClose} type="button">Close</button>
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${toneClass[resolved]}`}>
+      {children ?? value?.replaceAll('_', ' ')}
+    </span>
+  );
+}
+
+export function Modal({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 p-3 sm:items-center" onMouseDown={onClose}>
+      <div
+        className={`max-h-[92vh] w-full overflow-auto rounded-2xl bg-white shadow-2xl ${wide ? 'max-w-4xl' : 'max-w-xl'}`}
+        onMouseDown={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-5 py-4">
+          <h2 className="text-lg font-semibold text-navy">{title}</h2>
+          <button className="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-canvas" onClick={onClose} type="button">Close</button>
         </div>
         <div className="px-5 py-4">{children}</div>
       </div>
@@ -56,22 +112,213 @@ export function Modal({ title, children, onClose }: { title: string; children: R
   );
 }
 
-export function PageHeader({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
+export function Confirm({
+  title, message, confirmLabel = 'Confirm', onCancel, onConfirm, busy = false,
+}: { title: string; message: ReactNode; confirmLabel?: string; onCancel: () => void; onConfirm: () => void; busy?: boolean }) {
+  return (
+    <Modal title={title} onClose={onCancel}>
+      <div className="text-sm text-slate-600">{message}</div>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="secondary" onClick={onCancel}>Cancel</Button>
+        <Button variant="danger" onClick={onConfirm} disabled={busy}>{confirmLabel}</Button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Page title, a line on what the page is for, and the page's actions or filters on the right. */
+export function PageHeader({ title, description, action, children }: { title: ReactNode; description?: ReactNode; action?: ReactNode; children?: ReactNode }) {
+  const right = action ?? children;
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
-        <p className="mt-1 max-w-3xl text-sm text-slate-600">{description}</p>
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight text-navy">{title}</h1>
+        {description ? <p className="mt-1 max-w-3xl text-sm text-slate-600">{description}</p> : null}
       </div>
-      {action}
+      {right ? <div className="flex flex-wrap items-center gap-2">{right}</div> : null}
+    </div>
+  );
+}
+
+/** A card. Use `title` for a heading inside it and `action` for a button beside that heading. */
+export function Panel({ title, action, children, className = '' }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={`rounded-2xl border border-line bg-white p-4 shadow-sm ${className}`}>
+      {title || action ? (
+        <div className="mb-3 flex items-center justify-between gap-3">
+          {title ? <h2 className="font-semibold text-navy">{title}</h2> : <span />}
+          {action}
+        </div>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+/** One figure with its label, for the row of numbers at the top of a page. */
+export function Stat({ label, value, hint }: { label: ReactNode; value: ReactNode; hint?: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-line bg-white px-4 py-3 shadow-sm">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-olive">{label}</div>
+      <div className="mt-1 text-2xl font-semibold tabular-nums text-navy">{value}</div>
+      {hint ? <div className="mt-1 text-xs text-slate-500">{hint}</div> : null}
+    </div>
+  );
+}
+
+export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readonly T[] | { value: T; label: ReactNode }[]; value: T; onChange: (value: T) => void }) {
+  const list = (tabs as readonly (T | { value: T; label: ReactNode })[]).map((tab) => (typeof tab === 'string' ? { value: tab, label: tab } : tab));
+  return (
+    <div className="mb-4 flex gap-1 overflow-x-auto border-b border-line" role="tablist">
+      {list.map((tab) => (
+        <button
+          key={tab.value}
+          role="tab"
+          aria-selected={value === tab.value}
+          className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold transition-colors ${
+            value === tab.value ? 'border-pine text-navy' : 'border-transparent text-slate-500 hover:text-navy'
+          }`}
+          onClick={() => onChange(tab.value)}
+          type="button"
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A plain data table. Rows are clickable when `onRow` is given. */
+export function Table({ columns, rows, onRow, empty = 'Nothing to show yet.' }: { columns: ReactNode[]; rows: ReactNode[][]; onRow?: (index: number) => void; empty?: ReactNode }) {
+  if (!rows.length) return <Empty>{empty}</Empty>;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead className="text-[11px] uppercase tracking-[0.12em] text-olive">
+          <tr>{columns.map((column, index) => <th key={index} className="border-b border-line px-3 py-2 font-semibold">{column}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={index} className={onRow ? 'cursor-pointer hover:bg-canvas' : ''} onClick={() => onRow?.(index)}>
+              {row.map((cell, cellIndex) => <td key={cellIndex} className="border-b border-line/60 px-3 py-2.5 align-top">{cell}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A dropdown you can type into to filter a long list. */
+export function SearchSelect({
+  value, onChange, options, placeholder = 'Select', required, allowEmpty = true, className = 'w-full', ariaLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: Array<{ value: string; label: string }>;
+  placeholder?: string;
+  required?: boolean;
+  allowEmpty?: boolean;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const [box, setBox] = useState({ top: 0, left: 0, width: 0, upward: false });
+  const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLUListElement>(null);
+  const selected = options.find((option) => option.value === value);
+  const needle = query.trim().toLowerCase();
+  const filtered = options.filter((option) => option.label.toLowerCase().includes(needle));
+  const rows = allowEmpty && !needle ? [{ value: '', label: placeholder }, ...filtered] : filtered;
+
+  useEffect(() => {
+    const onDoc = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!root.current?.contains(target) && !menu.current?.contains(target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open || !root.current) return undefined;
+    const place = () => {
+      const rect = root.current!.getBoundingClientRect();
+      const upward = window.innerHeight - rect.bottom < 240 && rect.top > 240;
+      setBox({ top: upward ? rect.top : rect.bottom, left: rect.left, width: rect.width, upward });
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [open]);
+
+  function choose(next: string) {
+    onChange(next);
+    setOpen(false);
+    setQuery('');
+  }
+
+  return (
+    <div ref={root} className={`relative ${className}`}>
+      {required ? <input className="pointer-events-none absolute h-0 w-0 opacity-0" tabIndex={-1} value={value} required onChange={() => undefined} aria-hidden="true" /> : null}
+      <input
+        className={`${controlClass} pr-8`}
+        role="combobox"
+        aria-label={ariaLabel ?? placeholder}
+        aria-expanded={open}
+        aria-autocomplete="list"
+        autoComplete="off"
+        placeholder={open ? 'Search' : placeholder}
+        value={open ? query : (selected?.label ?? '')}
+        onFocus={() => { setOpen(true); setQuery(''); setActive(0); }}
+        onChange={(event) => { setQuery(event.target.value); setOpen(true); setActive(0); }}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown') { event.preventDefault(); setOpen(true); setActive((index) => Math.min(index + 1, rows.length - 1)); }
+          else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((index) => Math.max(index - 1, 0)); }
+          else if (event.key === 'Enter' && open && rows[active]) { event.preventDefault(); choose(rows[active].value); }
+          else if (event.key === 'Escape') { setOpen(false); setQuery(''); }
+        }}
+      />
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-olive">▾</span>
+      {open ? createPortal(
+        <ul
+          ref={menu}
+          className="fixed z-[80] max-h-56 overflow-auto rounded-lg border border-line bg-white py-1 shadow-lg"
+          style={box.upward
+            ? { left: box.left, width: box.width, bottom: window.innerHeight - box.top + 4 }
+            : { left: box.left, width: box.width, top: box.top + 4 }}
+          role="listbox"
+        >
+          {rows.map((option, index) => (
+            <li key={`${option.value}-${option.label}`}>
+              <button
+                type="button"
+                className={`w-full px-3 py-1.5 text-left text-sm hover:bg-canvas ${index === active || option.value === value ? 'bg-cream text-navy' : 'text-ink'}`}
+                onMouseEnter={() => setActive(index)}
+                onMouseDown={(event) => { event.preventDefault(); choose(option.value); }}
+              >
+                {option.label}
+              </button>
+            </li>
+          ))}
+          {!filtered.length ? <li className="px-3 py-2 text-sm text-slate-500">No matches</li> : null}
+        </ul>,
+        document.body,
+      ) : null}
     </div>
   );
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-lg border border-dashed border-line bg-white px-4 py-10 text-center text-sm text-slate-500">{children}</div>;
+  return <div className="rounded-2xl border border-dashed border-line bg-white px-4 py-10 text-center text-sm text-slate-500">{children}</div>;
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
-  return <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-[#8d2f2f]">{children}</div>;
+  return <div className="rounded-lg border border-[#e7c7c7] bg-[#fdf6f6] px-3 py-2 text-sm text-[#8d2f2f]">{children}</div>;
 }

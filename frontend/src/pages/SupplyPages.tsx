@@ -85,7 +85,7 @@ export function RequisitionsPage() {
       <PageHeader title="Purchase requisitions" description="A requisition follows the purchase route: supervisor, operations, accounts verification, then the CEO. A purchase order can be raised only after that approval." />
       {requisitions.isError ? <ErrorText>{message(requisitions.error)}</ErrorText> : null}
       {can('procurement.request') || can('procurement.manage') ? (
-        <form className="mb-6 grid gap-3 rounded-lg border border-line bg-white p-4" onSubmit={(event) => { event.preventDefault(); setError(''); submit.mutate(); }}>
+        <form className="mb-6 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={(event) => { event.preventDefault(); setError(''); submit.mutate(); }}>
           <Field label="Purpose"><input className={controlClass} value={purpose} onChange={(event) => setPurpose(event.target.value)} /></Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Stock item">
@@ -104,7 +104,7 @@ export function RequisitionsPage() {
       ) : null}
       <div className="grid gap-3">
         {(requisitions.data?.data ?? []).map((row) => (
-          <article key={row.id} className="rounded-lg border border-line bg-white p-4">
+          <article key={row.id} className="rounded-2xl border border-line bg-white shadow-sm p-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{row.referenceNumber}</span>
               <Badge value={row.status} />
@@ -182,7 +182,7 @@ export function OrdersPage() {
       <PageHeader title="Purchase orders" description="Orders are issued from an approved requisition. Receiving posts the usable quantity into the chosen warehouse and records damaged quantity separately." />
       {error ? <div className="mb-4"><ErrorText>{error}</ErrorText></div> : null}
       {can('procurement.manage') ? (
-        <form className="mb-6 grid gap-3 rounded-lg border border-line bg-white p-4 sm:grid-cols-3" onSubmit={(event) => { event.preventDefault(); issue.mutate(); }}>
+        <form className="mb-6 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-3" onSubmit={(event) => { event.preventDefault(); issue.mutate(); }}>
           <Field label="Approved requisition">
             <select className={controlClass} value={requisitionId} onChange={(event) => setRequisitionId(event.target.value)}>
               <option value="">Choose</option>
@@ -199,7 +199,7 @@ export function OrdersPage() {
         </form>
       ) : null}
       {can('procurement.manage') || can('inventory.manage') ? (
-        <form className="mb-6 grid gap-3 rounded-lg border border-line bg-white p-4 sm:grid-cols-4" onSubmit={(event) => { event.preventDefault(); receive.mutate(); }}>
+        <form className="mb-6 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-4" onSubmit={(event) => { event.preventDefault(); receive.mutate(); }}>
           <Field label="Open order">
             <select className={controlClass} value={orderId} onChange={(event) => setOrderId(event.target.value)}>
               <option value="">Choose</option>
@@ -218,7 +218,7 @@ export function OrdersPage() {
       ) : null}
       <div className="grid gap-3">
         {(orders.data?.data ?? []).map((row) => (
-          <article key={row.id} className="rounded-lg border border-line bg-white p-4">
+          <article key={row.id} className="rounded-2xl border border-line bg-white shadow-sm p-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{row.referenceNumber}</span>
               <Badge value={row.status} />
@@ -293,7 +293,7 @@ export function SuppliersPage() {
         </form>
       ) : null}
       {can('procurement.manage') ? (
-        <form className="mb-6 grid gap-3 rounded-lg border border-line bg-white p-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); recordInvoice.mutate(); }}>
+        <form className="mb-6 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); recordInvoice.mutate(); }}>
           <h2 className="font-semibold sm:col-span-2">Supplier invoice</h2>
           <Field label="Supplier">
             <select className={controlClass} value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
@@ -316,14 +316,14 @@ export function SuppliersPage() {
       {error ? <div className="mb-4"><ErrorText>{error}</ErrorText></div> : null}
       <div className="mb-6 grid gap-2">
         {(invoices.data?.data ?? []).map((row) => (
-          <article key={row.id} className="rounded-lg border border-line bg-white px-4 py-3 text-sm">
+          <article key={row.id} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">
             {row.referenceNumber} · {row.supplierName} · {row.invoiceNumber} · {row.invoiceDate} · {row.amount.toFixed(2)}{row.orderReference ? ` · ${row.orderReference}` : ''}
           </article>
         ))}
       </div>
       <div className="grid gap-2">
         {(suppliers.data?.data ?? []).map((row) => (
-          <article key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-white px-4 py-3">
+          <article key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white shadow-sm px-4 py-3">
             <div><span className="font-semibold">{row.name}</span> <span className="text-sm text-slate-500">{row.referenceNumber}</span></div>
             <div className="flex items-center gap-3">
               <Badge value={row.status} />
@@ -395,20 +395,20 @@ export function InventoryPage() {
       {error ? <div className="mb-4"><ErrorText>{error}</ErrorText></div> : null}
       {can('inventory.manage') ? (
         <div className="mb-6 grid gap-4 lg:grid-cols-2">
-          <form className="grid gap-3 rounded-lg border border-line bg-white p-4" onSubmit={(event) => { event.preventDefault(); addItem.mutate(); }}>
+          <form className="grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={(event) => { event.preventDefault(); addItem.mutate(); }}>
             <h2 className="font-semibold">Item</h2>
             <Field label="Code"><input className={controlClass} value={sku} onChange={(event) => setSku(event.target.value)} /></Field>
             <Field label="Name"><input className={controlClass} value={itemName} onChange={(event) => setItemName(event.target.value)} /></Field>
             <Field label="Reorder level"><input className={controlClass} value={reorder} onChange={(event) => setReorder(event.target.value)} /></Field>
             <Button type="submit" disabled={addItem.isPending}>Add item</Button>
           </form>
-          <form className="grid gap-3 rounded-lg border border-line bg-white p-4" onSubmit={(event) => { event.preventDefault(); addWarehouse.mutate(); }}>
+          <form className="grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={(event) => { event.preventDefault(); addWarehouse.mutate(); }}>
             <h2 className="font-semibold">Warehouse</h2>
             <Field label="Code"><input className={controlClass} value={warehouseCode} onChange={(event) => setWarehouseCode(event.target.value)} /></Field>
             <Field label="Name"><input className={controlClass} value={warehouseName} onChange={(event) => setWarehouseName(event.target.value)} /></Field>
             <Button type="submit" disabled={addWarehouse.isPending}>Add warehouse</Button>
           </form>
-          <form className="grid gap-3 rounded-lg border border-line bg-white p-4 lg:col-span-2" onSubmit={(event) => { event.preventDefault(); move.mutate(); }}>
+          <form className="grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 lg:col-span-2" onSubmit={(event) => { event.preventDefault(); move.mutate(); }}>
             <h2 className="font-semibold">Movement</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Type">
@@ -449,7 +449,7 @@ export function InventoryPage() {
       <h2 className="mb-2 font-semibold">On hand</h2>
       <div className="mb-6 grid gap-2">
         {(balances.data?.data ?? []).map((row) => (
-          <article key={`${row.warehouseName}-${row.sku}`} className="rounded-lg border border-line bg-white px-4 py-3 text-sm">
+          <article key={`${row.warehouseName}-${row.sku}`} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">
             {row.warehouseName} · {row.sku} {row.itemName} · {row.quantity} · value {row.value.toFixed(2)}
           </article>
         ))}
@@ -458,7 +458,7 @@ export function InventoryPage() {
       <h2 className="mb-2 font-semibold">Movements</h2>
       <div className="grid gap-2">
         {(movements.data?.data ?? []).map((row) => (
-          <article key={row.id} className="rounded-lg border border-line bg-white px-4 py-3 text-sm">
+          <article key={row.id} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">
             {row.referenceNumber} · {row.movementType} · {row.sku} · {row.quantity} · {row.warehouseName} · balance {row.balanceAfter}
           </article>
         ))}
@@ -479,18 +479,18 @@ export function StockReportsPage() {
       {report.isError ? <ErrorText>{message(report.error)}</ErrorText> : null}
       {data ? (
         <>
-          <article className="mb-4 rounded-lg border border-line bg-white px-4 py-4">
+          <article className="mb-4 rounded-2xl border border-line bg-white shadow-sm px-4 py-4">
             <div className="text-sm text-slate-500">Stock value</div>
             <div className="mt-1 text-3xl font-semibold">{data.stockValue.toFixed(2)}</div>
           </article>
           <h2 className="mb-2 font-semibold">At or below reorder</h2>
           <div className="mb-4 grid gap-2">
-            {data.belowReorder.map((row) => <article key={row.sku} className="rounded-lg border border-line bg-white px-4 py-3 text-sm">{row.sku} · {row.name} · on hand {row.onHand} · reorder {row.reorderLevel}</article>)}
+            {data.belowReorder.map((row) => <article key={row.sku} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">{row.sku} · {row.name} · on hand {row.onHand} · reorder {row.reorderLevel}</article>)}
             {data.belowReorder.length === 0 ? <p className="text-sm text-slate-500">No item is at its reorder level.</p> : null}
           </div>
           <h2 className="mb-2 font-semibold">Expired lots still on hand</h2>
           <div className="grid gap-2">
-            {data.expired.map((row) => <article key={`${row.warehouseName}-${row.lotCode}`} className="rounded-lg border border-line bg-white px-4 py-3 text-sm">{row.sku} · {row.warehouseName} · {row.lotCode} · {row.expiryDate} · {row.quantity}</article>)}
+            {data.expired.map((row) => <article key={`${row.warehouseName}-${row.lotCode}`} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">{row.sku} · {row.warehouseName} · {row.lotCode} · {row.expiryDate} · {row.quantity}</article>)}
             {data.expired.length === 0 ? <p className="text-sm text-slate-500">No expired quantity is still on hand.</p> : null}
           </div>
         </>

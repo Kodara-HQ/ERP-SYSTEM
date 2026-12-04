@@ -89,7 +89,7 @@ export function LeavePage() {
       {leave.isError ? <div className="mb-4"><ErrorText>{message(leave.error)}</ErrorText></div> : null}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {(balances.data?.data ?? []).map((balance) => (
-          <article key={balance.code} className="rounded-lg border border-line bg-white px-4 py-3">
+          <article key={balance.code} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3">
             <div className="text-sm text-slate-500">{balance.name}</div>
             <div className="mt-1 text-2xl font-semibold">{balance.available}</div>
             <div className="text-xs text-slate-500">available · {balance.used} used · {balance.pending} pending of {balance.entitled}</div>
@@ -97,7 +97,7 @@ export function LeavePage() {
         ))}
       </div>
       {can('leave.apply') || can('hr.manage') ? (
-        <form className="mb-5 grid gap-3 rounded-lg border border-line bg-white p-4 md:grid-cols-2" onSubmit={form.handleSubmit((values) => submit.mutate(values))}>
+        <form className="mb-5 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 md:grid-cols-2" onSubmit={form.handleSubmit((values) => submit.mutate(values))}>
           {can('hr.manage') ? (
             <Field label="Employee">
               <select className={controlClass} {...form.register('employeeId')}>
@@ -118,7 +118,7 @@ export function LeavePage() {
           <div><Button type="submit" disabled={submit.isPending}>Submit leave</Button></div>
         </form>
       ) : null}
-      <div className="overflow-hidden rounded-lg border border-line bg-white">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500">
             <tr>{['Employee', 'Type', 'Dates', 'Days', 'Approval', 'Status'].map((header) => <th key={header} className="px-4 py-3">{header}</th>)}</tr>
@@ -180,7 +180,7 @@ export function AttendancePage() {
       <PageHeader title="Attendance" description="Record your own day, or maintain the register when your role includes HR management." action={can('attendance.self') ? <Button onClick={() => checkIn.mutate()} disabled={checkIn.isPending}>Check in or out</Button> : undefined} />
       {error ? <div className="mb-4"><ErrorText>{error}</ErrorText></div> : null}
       {can('hr.manage') ? (
-        <form className="mb-5 grid gap-3 rounded-lg border border-line bg-white p-4 md:grid-cols-5" onSubmit={form.handleSubmit((values) => record.mutate(values))}>
+        <form className="mb-5 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 md:grid-cols-5" onSubmit={form.handleSubmit((values) => record.mutate(values))}>
           <Field label="Employee">
             <select className={controlClass} {...form.register('employeeId')}>
               <option value="">My own record</option>
@@ -197,7 +197,7 @@ export function AttendancePage() {
           <div className="flex items-end"><Button type="submit">Save attendance</Button></div>
         </form>
       ) : null}
-      <div className="overflow-hidden rounded-lg border border-line bg-white">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500">
             <tr>{['Employee', 'Date', 'Status', 'In', 'Out'].map((header) => <th key={header} className="px-4 py-3">{header}</th>)}</tr>
@@ -285,7 +285,7 @@ export function RecruitmentPage() {
       <PageHeader title="Recruitment" description="A vacancy stays closed until the recruitment route is approved. Hiring then creates the employee record." />
       {error ? <div className="mb-4"><ErrorText>{error}</ErrorText></div> : null}
       {can('hr.manage') ? (
-        <form className="mb-5 grid gap-3 rounded-lg border border-line bg-white p-4 md:grid-cols-2" onSubmit={vacancyForm.handleSubmit((values) => create.mutate(values))}>
+        <form className="mb-5 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 md:grid-cols-2" onSubmit={vacancyForm.handleSubmit((values) => create.mutate(values))}>
           <Field label="Title"><input className={controlClass} {...vacancyForm.register('title', { required: true })} /></Field>
           <Field label="Openings"><input className={controlClass} type="number" min={1} {...vacancyForm.register('openings', { required: true })} /></Field>
           <Field label="Department">
@@ -311,7 +311,7 @@ export function RecruitmentPage() {
         </form>
       ) : null}
       <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="overflow-hidden rounded-lg border border-line bg-white">
+        <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
           <table className="w-full text-left text-sm">
             <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500">
               <tr>{['Vacancy', 'Department', 'Status'].map((header) => <th key={header} className="px-4 py-3">{header}</th>)}</tr>
@@ -328,7 +328,7 @@ export function RecruitmentPage() {
           </table>
           {vacancies.data && vacancies.data.data.length === 0 ? <div className="px-4 py-8 text-sm text-slate-500">No vacancies yet.</div> : null}
         </div>
-        <aside className="rounded-lg border border-line bg-white p-4">
+        <aside className="rounded-2xl border border-line bg-white shadow-sm p-4">
           {current == null ? <p className="text-sm text-slate-500">Select a vacancy.</p> : null}
           {current ? (
             <>
@@ -413,7 +413,7 @@ export function LifecyclePage() {
       </Field>
       {record ? (
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
-          <article className="rounded-lg border border-line bg-white p-4 text-sm">
+          <article className="rounded-2xl border border-line bg-white shadow-sm p-4 text-sm">
             <h2 className="mb-2 font-semibold">Promotions</h2>
             {record.promotions.length === 0 ? <p className="text-slate-500">None recorded.</p> : record.promotions.map((item) => <p key={item.id}>{item.effectiveDate} · {item.reason}</p>)}
             <h2 className="mb-2 mt-4 font-semibold">Training</h2>
@@ -425,7 +425,7 @@ export function LifecyclePage() {
             {record.exit ? <p className="mt-4">Exit {record.exit.exitDate} · clearance {record.exit.clearanceStatus}</p> : null}
           </article>
           {can('hr.view_confidential') ? (
-            <article className="rounded-lg border border-line bg-white p-4 text-sm">
+            <article className="rounded-2xl border border-line bg-white shadow-sm p-4 text-sm">
               <h2 className="mb-2 font-semibold">Appraisals</h2>
               {record.appraisals.length === 0 ? <p className="text-slate-500">None recorded.</p> : record.appraisals.map((item) => <p key={item.id}>{item.periodEnd} · rating {item.rating}</p>)}
               <h2 className="mb-2 mt-4 font-semibold">Disciplinary records</h2>
@@ -433,7 +433,7 @@ export function LifecyclePage() {
             </article>
           ) : null}
           {can('hr.manage') ? (
-            <form className="rounded-lg border border-line bg-white p-4" onSubmit={promotion.handleSubmit((values) => promote.mutate(values))}>
+            <form className="rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={promotion.handleSubmit((values) => promote.mutate(values))}>
               <h2 className="mb-3 font-semibold">Promotion or transfer</h2>
               <div className="grid gap-3">
                 <Field label="Department"><select className={controlClass} {...promotion.register('departmentId', { required: true })}><option value="">Select</option>{org.departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
@@ -446,7 +446,7 @@ export function LifecyclePage() {
             </form>
           ) : null}
           {can('hr.manage') ? (
-            <form className="rounded-lg border border-line bg-white p-4" onSubmit={exitForm.handleSubmit((values) => exit.mutate(values))}>
+            <form className="rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={exitForm.handleSubmit((values) => exit.mutate(values))}>
               <h2 className="mb-3 font-semibold">Exit</h2>
               <div className="grid gap-3">
                 <Field label="Exit date"><input className={controlClass} type="date" {...exitForm.register('exitDate', { required: true })} /></Field>
@@ -489,12 +489,12 @@ export function HrReportsPage() {
       </div>
       {data ? (
         <div className="grid gap-4 lg:grid-cols-2">
-          <article className="rounded-lg border border-line bg-white p-4 text-sm">
+          <article className="rounded-2xl border border-line bg-white shadow-sm p-4 text-sm">
             <h2 className="mb-2 font-semibold">Headcount</h2>
             {data.headcount.map((row) => <p key={row.department}>{row.department}: {row.headcount}</p>)}
             <p className="mt-3">Open vacancies: {data.openVacancies}</p>
           </article>
-          <article className="rounded-lg border border-line bg-white p-4 text-sm">
+          <article className="rounded-2xl border border-line bg-white shadow-sm p-4 text-sm">
             <h2 className="mb-2 font-semibold">Approved leave, {data.from} to {data.to}</h2>
             {data.leave.map((row) => <p key={row.leaveType}>{row.leaveType}: {row.days} days across {row.requests} requests</p>)}
             <h2 className="mb-2 mt-4 font-semibold">Attendance</h2>

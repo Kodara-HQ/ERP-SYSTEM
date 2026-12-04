@@ -159,6 +159,17 @@ export function visibleNavigation(permissions: string[], workspaces: string[] = 
   });
 }
 
+/** Groups that only ever hold a person's own work. */
+const personalGroups = new Set(['Overview', 'My work', 'Settings']);
+
+/**
+ * True when the person sees no department or company screens, only their own work.
+ * They get the Employee Self Service layout: a short menu and no company-wide search.
+ */
+export function isSelfServiceOnly(items: NavItem[]): boolean {
+  return items.length > 0 && items.every((item) => personalGroups.has(item.group));
+}
+
 export function canOpenPath(path: string, permissions: string[], workspaces: string[]): boolean {
   if (path === '/' || path === '/privacy' || path === '/terms') return true;
   const matches = navigation.filter((item) => path === item.to || path.startsWith(`${item.to}/`));

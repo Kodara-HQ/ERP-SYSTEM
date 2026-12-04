@@ -11,7 +11,7 @@ function errorText(reason: unknown): string {
 
 function Card({ title, note, children, action }: { title: string; note?: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <article className="rounded-lg border border-line bg-white p-4">
+    <article className="rounded-2xl border border-line bg-white shadow-sm p-4">
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
@@ -26,7 +26,7 @@ function Card({ title, note, children, action }: { title: string; note?: string;
 
 function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="rounded-lg border border-line bg-white p-4">
+    <div className="rounded-2xl border border-line bg-white shadow-sm p-4">
       <div className="text-sm text-slate-500">{label}</div>
       <div className="mt-1 text-2xl font-bold tabular-nums text-ink">{value}</div>
     </div>
@@ -35,7 +35,7 @@ function Stat({ label, value }: { label: string; value: ReactNode }) {
 
 function Table({ headers, children, empty }: { headers: string[]; children: ReactNode; empty?: boolean }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-white">
+    <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-sm">
       <table className="min-w-full text-left text-sm">
         <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500">
           <tr>{headers.map((header) => <th key={header} className="px-3 py-2.5 font-semibold">{header}</th>)}</tr>
@@ -488,7 +488,7 @@ export function RegistersIndexPage() {
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">{group}</h2>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {items.map((register) => (
-              <Link key={register.code} to={`/registers/${register.code}`} className="rounded-lg border border-line bg-white p-4 hover:border-pine">
+              <Link key={register.code} to={`/registers/${register.code}`} className="rounded-2xl border border-line bg-white shadow-sm p-4 hover:border-pine">
                 <div className="font-semibold text-ink">{register.name}</div>
                 <p className="mt-1 text-xs text-slate-600">{register.description}</p>
                 <div className="mt-2 text-xs text-slate-500">

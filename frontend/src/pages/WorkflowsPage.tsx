@@ -78,7 +78,7 @@ export function WorkflowsPage() {
       <PageHeader title="Workflow routes" description="Thresholds, conditions, and escalation are configuration. A request already in progress keeps the route it started with. A step marked 'executive' joins only when the amount reaches the company threshold, exceeds the manager's limit, or special approval is requested." />
       {error ? <div className="mb-4"><ErrorText>{error}</ErrorText></div> : null}
       <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
-        <div className="rounded-lg border border-line bg-white">
+        <div className="rounded-2xl border border-line bg-white shadow-sm">
           {workflows.data?.data.map((workflow) => (
             <button
               key={workflow.id}
@@ -92,7 +92,7 @@ export function WorkflowsPage() {
           ))}
         </div>
         {current ? (
-          <article className="rounded-lg border border-line bg-white p-4">
+          <article className="rounded-2xl border border-line bg-white shadow-sm p-4">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold">{current.name}</h2>
               <Badge value={current.transactionKind} />

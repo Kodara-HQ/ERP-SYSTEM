@@ -98,7 +98,7 @@ function BlockEditor({ block, onSave, pending }: { block: Row; onSave: (row: Row
   const content = (row.content ?? {}) as Record<string, string | null>;
   const image = row.image as { id?: number; fileUrl?: string; alt?: string } | null;
   return (
-    <form className="grid gap-3 rounded-lg border border-line bg-white p-4" onSubmit={(event) => { event.preventDefault(); onSave({ ...row, mediaId: image?.id ?? null }); }}>
+    <form className="grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={(event) => { event.preventDefault(); onSave({ ...row, mediaId: image?.id ?? null }); }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{String(row.key)}</h2>
         <Workflow kind="blocks" id={Number(row.id)} status={String(row.status)} />
@@ -135,7 +135,7 @@ function ProductsTab() {
   });
   return (
     <div className="grid gap-4">
-      <form className="grid gap-2 rounded-lg border border-line bg-white p-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
+      <form className="grid gap-2 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
         <h2 className="sm:col-span-2 font-semibold">Add a commodity</h2>
         <p className="sm:col-span-2 text-sm text-slate-600">Leave grade, specification, packaging, and price blank until the company confirms them. This form does not ask for those.</p>
         {(['slug', 'name', 'summary', 'description'] as const).map((field) => <input key={field} required placeholder={field} className={controlClass} value={form[field]} onChange={(event) => setForm({ ...form, [field]: event.target.value })} />)}
@@ -146,7 +146,7 @@ function ProductsTab() {
         {create.isError ? <ErrorText>{create.error instanceof ApiError ? create.error.message : 'Could not create the product.'}</ErrorText> : null}
       </form>
       {products.data?.data.map((product) => (
-        <article key={String(product.id)} className="rounded-lg border border-line bg-white p-4">
+        <article key={String(product.id)} className="rounded-2xl border border-line bg-white shadow-sm p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><h3 className="font-semibold">{String(product.name)}</h3><p className="text-sm text-slate-600">{String(product.summary)}</p></div>
             <Workflow kind="products" id={Number(product.id)} status={String(product.status)} />
@@ -177,14 +177,14 @@ function NewsTab() {
   });
   return (
     <div className="grid gap-4">
-      <form className="grid gap-2 rounded-lg border border-line bg-white p-4" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
+      <form className="grid gap-2 rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
         <h2 className="font-semibold">New article</h2>
         {(['slug', 'title', 'summary', 'category'] as const).map((field) => <input key={field} required className={controlClass} placeholder={field} value={form[field]} onChange={(event) => setForm({ ...form, [field]: event.target.value })} />)}
         <textarea required className={`${controlClass} h-28`} placeholder="Article" value={form.body} onChange={(event) => setForm({ ...form, body: event.target.value })} />
         <Button type="submit">Create draft</Button>
       </form>
       {articles.data?.data.map((article) => (
-        <article key={String(article.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-white p-4">
+        <article key={String(article.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white shadow-sm p-4">
           <div><h3 className="font-semibold">{String(article.title)}</h3><p className="text-sm">{String(article.summary)}</p></div>
           <Workflow kind="articles" id={Number(article.id)} status={String(article.status)} />
         </article>
@@ -201,7 +201,7 @@ function GalleryTab() {
   const [error, setError] = useState('');
   return (
     <div className="grid gap-4">
-      <form className="grid gap-2 rounded-lg border border-line bg-white p-4" onSubmit={async (event) => {
+      <form className="grid gap-2 rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={async (event) => {
         event.preventDefault();
         setError('');
         const file = (event.currentTarget.elements.namedItem('photo') as HTMLInputElement).files?.[0];
@@ -229,7 +229,7 @@ function GalleryTab() {
         {gallery.data?.data.map((item) => {
           const image = item.image as { fileUrl?: string; alt?: string } | null;
           return (
-            <article key={String(item.id)} className="rounded-lg border border-line bg-white p-3">
+            <article key={String(item.id)} className="rounded-2xl border border-line bg-white shadow-sm p-3">
               {image?.fileUrl ? <img src={image.fileUrl} alt={image.alt ?? ''} className="h-40 w-full rounded-md object-cover" /> : null}
               <p className="mt-2 text-sm">{String(item.caption ?? item.category)}</p>
               <Workflow kind="gallery" id={Number(item.id)} status={String(item.status)} />
@@ -251,13 +251,13 @@ function CareersTab() {
   });
   return (
     <div className="grid gap-4">
-      <form className="grid gap-2 rounded-lg border border-line bg-white p-4" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
+      <form className="grid gap-2 rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
         <h2 className="font-semibold">New vacancy</h2>
         {(['slug', 'title', 'locationLabel', 'summary', 'description', 'requirements'] as const).map((field) => <input key={field} required={field !== 'locationLabel' && field !== 'requirements'} className={controlClass} placeholder={field} value={form[field]} onChange={(event) => setForm({ ...form, [field]: event.target.value })} />)}
         <Button type="submit">Create draft</Button>
       </form>
       {jobs.data?.data.map((job) => (
-        <article key={String(job.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-white p-4">
+        <article key={String(job.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white shadow-sm p-4">
           <h3 className="font-semibold">{String(job.title)}</h3>
           <Workflow kind="vacancies" id={Number(job.id)} status={String(job.status)} />
         </article>
@@ -276,7 +276,7 @@ function ItemsTab() {
   });
   return (
     <div className="grid gap-4">
-      <form className="grid gap-2 rounded-lg border border-line bg-white p-4" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
+      <form className="grid gap-2 rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
         <h2 className="font-semibold">Strength, value, highlight, leader, or service</h2>
         <p className="text-sm text-slate-600">For a highlight, enter only a figure that comes from company records. Leave the number blank if it is not confirmed.</p>
         <select className={controlClass} value={form.itemType} onChange={(event) => setForm({ ...form, itemType: event.target.value })}>
@@ -289,7 +289,7 @@ function ItemsTab() {
         <Button type="submit">Create draft</Button>
       </form>
       {items.data?.data.map((item) => (
-        <article key={String(item.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-white p-4">
+        <article key={String(item.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white shadow-sm p-4">
           <div><p className="text-xs uppercase text-slate-500">{String(item.itemType)}</p><h3 className="font-semibold">{String(item.title)} {item.metricValue ? `· ${String(item.metricValue)}` : ''}</h3></div>
           <Workflow kind="items" id={Number(item.id)} status={String(item.status)} />
         </article>
@@ -308,7 +308,7 @@ function SettingsTab() {
   if (!settings.data) return <p className="text-sm">Loading contact settings…</p>;
   const published = settings.data.data.published as Row;
   return (
-    <form className="grid max-w-3xl gap-3 rounded-lg border border-line bg-white p-4" onSubmit={(event) => {
+    <form className="grid max-w-3xl gap-3 rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={(event) => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const values = Object.fromEntries([...form.entries()].map(([key, value]) => [key, value === '' ? null : value]));
@@ -340,7 +340,7 @@ export function WebsiteEnquiriesPage() {
       <div className="grid gap-3">
         {rows.data?.data.length === 0 ? <Empty>No enquiries yet.</Empty> : null}
         {rows.data?.data.map((row) => (
-          <article key={String(row.id)} className="rounded-lg border border-line bg-white p-4">
+          <article key={String(row.id)} className="rounded-2xl border border-line bg-white shadow-sm p-4">
             <div className="flex flex-wrap justify-between gap-2">
               <h2 className="font-semibold">{String(row.subject)}</h2>
               <span className="text-xs font-semibold uppercase">{String(row.status)} · {String(row.category)}</span>
@@ -371,7 +371,7 @@ export function WebsiteApplicationsPage() {
       <div className="grid gap-3">
         {rows.data?.data.length === 0 ? <Empty>No applications yet.</Empty> : null}
         {rows.data?.data.map((row) => (
-          <article key={String(row.id)} className="rounded-lg border border-line bg-white p-4">
+          <article key={String(row.id)} className="rounded-2xl border border-line bg-white shadow-sm p-4">
             <h2 className="font-semibold">{String(row.fullName)} — {String(row.vacancyTitle)}</h2>
             <p className="text-sm">{String(row.email)} {row.phone ? `· ${String(row.phone)}` : ''}</p>
             <p className="mt-2 whitespace-pre-line text-sm">{String(row.message)}</p>

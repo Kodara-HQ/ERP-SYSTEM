@@ -42,7 +42,7 @@ export function ExecutivePage() {
     <section>
       <PageHeader title="Department checks" description="Choose a department, record what you found, and assign a corrective action. The manager responds, and you mark the action resolved or still outstanding." />
       {error ? <div className="mb-4"><ErrorText>{error}</ErrorText></div> : null}
-      <form className="mb-4 grid gap-3 rounded-lg border border-line bg-white p-4" onSubmit={(event) => {
+      <form className="mb-4 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={(event) => {
         event.preventDefault();
         save.mutate({ path: '/v1/executive/reviews', body: { departmentId: Number(departmentId), reviewDate: new Date().toISOString().slice(0, 10), summary, findings: finding ? [{ description: finding, severity: 'medium' }] : [] } });
       }}>
@@ -59,9 +59,9 @@ export function ExecutivePage() {
         <Button type="submit">Record departmental check</Button>
       </form>
       <div className="mb-4 grid gap-2">
-        {(reviews.data?.data ?? []).map((row) => <article key={row.id} className="rounded-lg border border-line bg-white px-4 py-3 text-sm">{row.referenceNumber} · {row.department} · {row.reviewDate} · {row.summary}</article>)}
+        {(reviews.data?.data ?? []).map((row) => <article key={row.id} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">{row.referenceNumber} · {row.department} · {row.reviewDate} · {row.summary}</article>)}
       </div>
-      <form className="mb-4 grid gap-3 rounded-lg border border-line bg-white p-4 sm:grid-cols-2" onSubmit={(event) => {
+      <form className="mb-4 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-2" onSubmit={(event) => {
         event.preventDefault();
         const reviewId = reviews.data?.data[0]?.id;
         if (!reviewId) return setError('Record a departmental check first.');
@@ -77,7 +77,7 @@ export function ExecutivePage() {
         <Button type="submit">Assign action</Button>
       </form>
       {(actions.data?.data ?? []).map((row) => (
-        <article key={row.id} className="mb-2 rounded-lg border border-line bg-white px-4 py-3 text-sm">
+        <article key={row.id} className="mb-2 rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">
           <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{row.referenceNumber}</span><Badge value={row.status} /><span>{row.department} · {row.title} · due {row.dueOn} · {row.assignee}</span></div>
           {row.response ? <p className="mt-1">Response: {row.response}</p> : null}
           {row.status === 'responded' ? (

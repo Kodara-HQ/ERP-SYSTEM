@@ -79,7 +79,7 @@ export function PayrollPage() {
       <PageHeader title="Payroll" description="HR prepares salaries, accounts verifies them, the CEO approves, and accounts pays. Paid amounts are posted to the ledger and are not edited afterwards." action={<ReportDownloads base="/api/v1/payroll/reports" />} />
       {error ? <div className="mb-4"><ErrorText>{error}</ErrorText></div> : null}
       {can('payroll.manage') ? (
-        <form className="mb-4 grid gap-3 rounded-lg border border-line bg-white p-4 sm:grid-cols-4" onSubmit={(event) => {
+        <form className="mb-4 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-4" onSubmit={(event) => {
           event.preventDefault();
           act.mutate(() => api('/v1/payroll/compensation', { method: 'POST', body: JSON.stringify({ employeeId: Number(employeeId), effectiveFrom: new Date().toISOString().slice(0, 10), basicSalary: Number(basic), allowances: Number(allowances), deductions: Number(deductions) }) }));
         }}>
@@ -106,7 +106,7 @@ export function PayrollPage() {
       </div>
       <div className="grid gap-2">
         {(runs.data?.data ?? []).map((item) => (
-          <button key={item.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white px-4 py-3 text-left text-sm" type="button" onClick={() => setSelected(item.id)}>
+          <button key={item.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-left text-sm" type="button" onClick={() => setSelected(item.id)}>
             <span className="font-semibold">{item.referenceNumber}</span>
             <Badge value={item.status} />
             <span>{item.periodYear}-{String(item.periodMonth).padStart(2, '0')} · {item.employeeCount} employees · {item.totalNet.toFixed(2)}</span>
@@ -121,7 +121,7 @@ export function PayrollPage() {
           </div>
           {row.departments.map((department) => <p key={department.department} className="text-sm">{department.department}: {department.net.toFixed(2)}</p>)}
           {row.lines.map((line) => (
-            <article key={line.id} className="rounded-lg border border-line bg-white px-4 py-3 text-sm">
+            <article key={line.id} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">
               {line.employeeNumber} · {line.employeeName} · {line.department ?? 'No department'} · basic {line.basicSalary.toFixed(2)} · allowances {line.allowances.toFixed(2)} · deductions {line.deductions.toFixed(2)} · net {line.netPay.toFixed(2)}
               {row.payments.filter((payment) => payment.lineId === line.id).map((payment) => <div key={payment.id}>{payment.referenceNumber} · {payment.status}{payment.failureReason ? ` · ${payment.failureReason}` : ''}</div>)}
               {line.sms ? (
@@ -156,7 +156,7 @@ export function PayrollPage() {
             <Field label="Comment"><input className={controlClass} value={comment} onChange={(event) => setComment(event.target.value)} /></Field>
           ) : null}
           {can('payroll.pay') && ['ready_for_payment', 'partially_paid', 'payment_failed'].includes(row.status) ? (
-            <form className="grid gap-3 rounded-lg border border-line bg-white p-4 sm:grid-cols-3" onSubmit={(event) => {
+            <form className="grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-3" onSubmit={(event) => {
               event.preventDefault();
               const unpaid = row.lines.filter((line) => !row.payments.some((payment) => payment.lineId === line.id && payment.status === 'paid')).map((line) => line.id);
               act.mutate(() => api(`/v1/payroll/${row.id}/payments`, { method: 'POST', body: JSON.stringify({ lineIds: unpaid, cashAccountId: Number(cashAccountId), paymentDate }) }));

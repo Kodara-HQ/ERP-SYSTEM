@@ -227,7 +227,7 @@ export function UsersPage() {
         </div>
       ) : null}
       <div className="grid gap-4 lg:grid-cols-[1.4fr_0.8fr]">
-        <div className="overflow-x-auto rounded-lg border border-line bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-sm">
           <table className="min-w-full text-left text-sm">
             <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500">
               <tr>{['Account', 'Employee', 'Roles', 'Status'].map((header) => <th key={header} className="px-4 py-3">{header}</th>)}</tr>
@@ -272,7 +272,7 @@ export function UsersPage() {
             </tbody>
           </table>
         </div>
-        <aside className="rounded-lg border border-line bg-white p-4">
+        <aside className="rounded-2xl border border-line bg-white shadow-sm p-4">
           {selectedUser ? (
             <AccountPanel
               key={selectedUser.id}

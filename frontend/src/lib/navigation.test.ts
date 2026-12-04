@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { visibleNavigation } from './navigation';
+import { isSelfServiceOnly, visibleNavigation } from './navigation';
 
 describe('navigation permissions', () => {
   it('hides administration from an operational role', () => {
@@ -69,5 +69,13 @@ describe('navigation permissions', () => {
   it('shows change requests once when a user can both request and implement', () => {
     const items = visibleNavigation(['organisation.request_change', 'organisation.implement_change']);
     expect(items.filter((item) => item.to === '/organisation/changes')).toHaveLength(1);
+  });
+
+  it('gives a person with only their own work the self-service layout', () => {
+    const own = visibleNavigation(['dashboard.view', 'leave.apply', 'attendance.self', 'profile.view'], ['operations']);
+    expect(isSelfServiceOnly(own)).toBe(true);
+    const hr = visibleNavigation(['dashboard.view', 'leave.apply', 'hr.view'], ['hr']);
+    expect(isSelfServiceOnly(hr)).toBe(false);
+    expect(isSelfServiceOnly([])).toBe(false);
   });
 });

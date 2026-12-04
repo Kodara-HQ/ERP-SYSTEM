@@ -40,7 +40,7 @@ export function CompanyPage() {
     <section>
       <PageHeader title="Company profile" description="Legal identity used across branches, employees, and later financial records. Currency and timezone are configuration, not assumptions about a location." />
       {save.isError ? <div className="mb-4"><ErrorText>{save.error instanceof ApiError ? save.error.message : 'Save failed.'}</ErrorText></div> : null}
-      <form className="grid max-w-4xl gap-4 rounded-lg border border-line bg-white p-5 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+      <form className="grid max-w-4xl gap-4 rounded-2xl border border-line bg-white shadow-sm p-5 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
         <Field label="Legal name"><input className={controlClass} disabled={!editable} {...form.register('legalName', { required: true })} /></Field>
         <Field label="Trading name"><input className={controlClass} disabled={!editable} {...form.register('tradingName')} /></Field>
         <Field label="Registration number"><input className={controlClass} disabled={!editable} {...form.register('registrationNumber')} /></Field>

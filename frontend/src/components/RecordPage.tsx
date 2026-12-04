@@ -113,7 +113,7 @@ export function RecordPage<T extends { id: number; status: string }>({
           <option value="all">All</option>
         </select>
       </div>
-      <div className="overflow-hidden rounded-lg border border-line bg-white">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="min-w-full text-left text-sm">
             <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500">

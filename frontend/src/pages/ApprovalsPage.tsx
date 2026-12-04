@@ -98,7 +98,7 @@ export function ApprovalsPage() {
       <PageHeader title="Approval requests" description="Each request follows its configured route. Routine spending is approved by the accountable manager within their limit; the CEO joins above the executive threshold, above a manager's limit, or when special approval is requested. Every decision is recorded with the time and the comment." />
       {error ? <div className="mb-4"><ErrorText>{error}</ErrorText></div> : null}
       {can('approvals.submit') ? (
-        <form className="mb-5 grid gap-3 rounded-lg border border-line bg-white p-4 md:grid-cols-2" onSubmit={form.handleSubmit((values) => create.mutate(values))}>
+        <form className="mb-5 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 md:grid-cols-2" onSubmit={form.handleSubmit((values) => create.mutate(values))}>
           <Field label="Workflow">
             <select className={controlClass} {...form.register('workflowCode', { required: true })}>
               <option value="">Select</option>
@@ -116,7 +116,7 @@ export function ApprovalsPage() {
         <Button variant={queue === 'inbox' ? 'primary' : 'secondary'} onClick={() => setQueue('inbox')} type="button">Waiting for me</Button>
         <Button variant={queue === 'mine' ? 'primary' : 'secondary'} onClick={() => setQueue('mine')} type="button">My requests</Button>
       </div>
-      <div className="overflow-hidden rounded-lg border border-line bg-white">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
         <table className="min-w-full text-left text-sm">
           <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500">
             <tr>{['Reference', 'Request', 'Requester', 'Amount', 'Status'].map((header) => <th key={header} className="px-4 py-3">{header}</th>)}</tr>
@@ -217,7 +217,7 @@ function DelegationsPanel({ workflows }: { workflows: WorkflowOption[] }) {
       {error ? <div className="mb-3"><ErrorText>{error}</ErrorText></div> : null}
       {notice ? <div className="mb-3 text-sm text-pine">{notice}</div> : null}
       {can('approvals.delegate') ? (
-        <form className="mb-4 grid gap-3 rounded-lg border border-line bg-white p-4 md:grid-cols-2" onSubmit={form.handleSubmit((values) => create.mutate(values))}>
+        <form className="mb-4 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 md:grid-cols-2" onSubmit={form.handleSubmit((values) => create.mutate(values))}>
           <Field label="Act on my behalf">
             <select className={controlClass} {...form.register('delegateUserId', { required: true })}>
               <option value="">Select a person</option>
@@ -242,7 +242,7 @@ function DelegationsPanel({ workflows }: { workflows: WorkflowOption[] }) {
       ) : (
         <p className="mb-4 text-sm text-slate-500">Ask a system administrator to set up a delegation for you.</p>
       )}
-      <div className="overflow-hidden rounded-lg border border-line bg-white">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
         <table className="min-w-full text-left text-sm">
           <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500">
             <tr>{['From', 'To', 'Route', 'Dates', 'Reason', 'Status', ''].map((header) => <th key={header} className="px-4 py-3">{header}</th>)}</tr>
@@ -309,7 +309,7 @@ export function ApprovalDetailPage() {
       {request.isLoading ? <p className="text-sm text-slate-500">Loading request…</p> : null}
       {item ? (
         <div className="grid gap-4 lg:grid-cols-[1.4fr_0.8fr]">
-          <article className="rounded-lg border border-line bg-white p-4">
+          <article className="rounded-2xl border border-line bg-white shadow-sm p-4">
             <div className="mb-4 flex flex-wrap items-center gap-3">
               <Badge value={item.status} />
               <span className="text-sm text-slate-500">{item.workflowName}</span>
@@ -335,7 +335,7 @@ export function ApprovalDetailPage() {
           </article>
           <aside className="space-y-4">
             {item.canDecide && can('approvals.decide') ? (
-              <form className="rounded-lg border border-line bg-white p-4" onSubmit={(event) => event.preventDefault()}>
+              <form className="rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={(event) => event.preventDefault()}>
                 <Field label="Comment">
                   <textarea className={`${controlClass} h-24 py-2`} value={comment} onChange={(event) => setComment(event.target.value)} />
                 </Field>
@@ -357,7 +357,7 @@ export function ApprovalDetailPage() {
             </div>
             {item.budget ? <BudgetPanel budget={item.budget} currency={item.currencyCode} /> : null}
             <DocumentsPanel requestId={item.id} documents={item.documents} required={item.requiresSupportingDocument} onChange={refresh} onError={setError} />
-            <article className="rounded-lg border border-line bg-white p-4">
+            <article className="rounded-2xl border border-line bg-white shadow-sm p-4">
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">History</h2>
               <ul className="space-y-3">
                 {item.actions.map((action) => (
@@ -384,7 +384,7 @@ function BudgetPanel({ budget, currency }: { budget: NonNullable<RequestDetail['
     ['Available', budget.available],
   ];
   return (
-    <article className="rounded-lg border border-line bg-white p-4">
+    <article className="rounded-2xl border border-line bg-white shadow-sm p-4">
       <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Budget check {budget.year}</h2>
       <dl className="space-y-1 text-sm">
         {rows.map(([label, value]) => (
@@ -433,7 +433,7 @@ function DocumentsPanel({ requestId, documents, required, onChange, onError }: {
     }
   }
   return (
-    <article className="rounded-lg border border-line bg-white p-4">
+    <article className="rounded-2xl border border-line bg-white shadow-sm p-4">
       <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-500">Supporting documents</h2>
       {required ? <p className="mb-2 text-xs text-[#8d2f2f]">This route needs a supporting document before verification or approval.</p> : null}
       <ul className="mb-3 space-y-1 text-sm">

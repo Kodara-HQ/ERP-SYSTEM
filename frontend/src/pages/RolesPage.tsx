@@ -62,7 +62,7 @@ export function RolesPage() {
       <PageHeader title="Roles and permissions" description="Technical administration cannot grant expenditure approval or confidential business access. Those grants stay with a role that already holds protected-permission authority." />
       {error ? <div className="mb-4"><ErrorText>{error}</ErrorText></div> : null}
       <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
-        <div className="rounded-lg border border-line bg-white">
+        <div className="rounded-2xl border border-line bg-white shadow-sm">
           {roles.data?.data.map((role) => (
             <button key={role.id} className={`block w-full border-b border-line px-4 py-3 text-left text-sm ${role.id === selectedId ? 'bg-canvas' : ''}`} onClick={() => setSelectedId(role.id)} type="button">
               <div className="font-semibold">{role.name}</div>
@@ -77,7 +77,7 @@ export function RolesPage() {
             </form>
           ) : null}
         </div>
-        <div className="rounded-lg border border-line bg-white p-4">
+        <div className="rounded-2xl border border-line bg-white shadow-sm p-4">
           {selected == null ? <p className="text-sm text-slate-500">Select a role to review its permissions.</p> : null}
           {selected ? (
             <>

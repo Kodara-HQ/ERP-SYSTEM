@@ -49,7 +49,7 @@ export function LegalPage() {
       <PageHeader title="Legal records" description="A requesting department sends a contract, MOU, or agreement to Legal Affairs. Clearance is recorded before the CEO's final approval, and the document can be marked executed only after that approval." />
       {error ? <div className="mb-4"><ErrorText>{error}</ErrorText></div> : null}
       {can('legal.request') || can('legal.manage') ? (
-        <form className="mb-4 grid gap-3 rounded-lg border border-line bg-white p-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+        <form className="mb-4 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Type">
               <select className={controlClass} value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
@@ -67,7 +67,7 @@ export function LegalPage() {
       ) : null}
       <div className="grid gap-2">
         {(documents.data?.data ?? []).map((row) => (
-          <article key={row.id} className="rounded-lg border border-line bg-white px-4 py-3 text-sm">
+          <article key={row.id} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{row.referenceNumber}</span>
               <Badge value={row.status} />

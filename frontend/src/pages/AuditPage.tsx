@@ -23,7 +23,7 @@ export function AuditPage() {
     <section>
       <PageHeader title="Audit log" description="Important actions are appended here. The application does not provide a way to edit or delete them, and the database rejects those changes." />
       <input className={`${controlClass} mb-3 max-w-xs`} placeholder="Search action or user" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search audit log" />
-      <div className="overflow-hidden rounded-lg border border-line bg-white">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
         <table className="min-w-full text-left text-sm">
           <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500"><tr>{['When', 'User', 'Action', 'Record'].map((header) => <th key={header} className="px-4 py-3">{header}</th>)}</tr></thead>
           <tbody>

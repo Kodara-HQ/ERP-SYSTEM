@@ -53,7 +53,7 @@ export function OperationsPage() {
       {data ? (
         <div className="mb-4 grid gap-3 sm:grid-cols-3">
           {[['Open tasks', data.openTasks], ['Open issues', data.openIssues], ['Escalated to CEO', data.escalatedIssues], ['Requisitions awaiting approval', data.pendingRequisitions], ['Open purchase orders', data.openOrders], ['Items at reorder', data.belowReorder]].map(([label, value]) => (
-            <article key={String(label)} className="rounded-lg border border-line bg-white px-4 py-4"><div className="text-sm text-slate-500">{label}</div><div className="mt-1 text-2xl font-semibold">{value}</div></article>
+            <article key={String(label)} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-4"><div className="text-sm text-slate-500">{label}</div><div className="mt-1 text-2xl font-semibold">{value}</div></article>
           ))}
         </div>
       ) : null}
@@ -63,7 +63,7 @@ export function OperationsPage() {
         {(data?.recentAreas.length ?? 0) === 0 ? <p className="text-sm text-slate-500">No operational activity recorded in the last 7 days.</p> : null}
       </div>
       {can('operations.manage') ? (
-        <form className="mb-4 grid gap-3 rounded-lg border border-line bg-white p-4 sm:grid-cols-3" onSubmit={(event) => { event.preventDefault(); save.mutate({ path: '/v1/operations/activities', body: { activityDate: new Date().toISOString().slice(0, 10), area, summary } }); }}>
+        <form className="mb-4 grid gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-3" onSubmit={(event) => { event.preventDefault(); save.mutate({ path: '/v1/operations/activities', body: { activityDate: new Date().toISOString().slice(0, 10), area, summary } }); }}>
           <Field label="Area"><select className={controlClass} value={area} onChange={(event) => setArea(event.target.value)}>{areas.map((item) => <option key={item}>{item}</option>)}</select></Field>
           <Field label="What happened"><input className={controlClass} value={summary} onChange={(event) => setSummary(event.target.value)} /></Field>
           <div className="flex items-end gap-2">

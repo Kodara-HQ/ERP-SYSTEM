@@ -78,7 +78,7 @@ export function EmployeesPage() {
       />
       {importing ? <EmployeeImport onClose={() => setImporting(false)} /> : null}
       <input className={`${controlClass} mb-3 max-w-xs`} placeholder="Search name or number" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search employees" />
-      <div className="overflow-hidden rounded-lg border border-line bg-white">
+      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
         <table className="min-w-full text-left text-sm">
           <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500">
             <tr>
@@ -193,7 +193,7 @@ export function EmployeeDetailPage() {
             {record.personalEmail ? <Info label="Personal email" value={record.personalEmail} /> : null}
           </div>
           <h2 className="mb-2 text-lg font-semibold">Assignment history</h2>
-          <div className="overflow-hidden rounded-lg border border-line bg-white">
+          <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
             <table className="min-w-full text-left text-sm">
               <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500">
                 <tr>{['Department', 'Position', 'Branch', 'Type', 'From', 'To'].map((header) => <th key={header} className="px-4 py-3">{header}</th>)}</tr>
@@ -214,7 +214,7 @@ export function EmployeeDetailPage() {
             {record.assignments.length === 0 ? <Empty>No assignments recorded.</Empty> : null}
           </div>
           <h2 className="mb-2 mt-6 text-lg font-semibold">Reporting lines</h2>
-          <ul className="rounded-lg border border-line bg-white">
+          <ul className="rounded-2xl border border-line bg-white shadow-sm">
             {record.reportingLines.length === 0 ? <li className="px-4 py-3 text-sm text-slate-500">No reporting lines.</li> : null}
             {record.reportingLines.map((line) => (
               <li key={line.id} className="border-t border-line px-4 py-3 text-sm first:border-t-0">
@@ -224,7 +224,7 @@ export function EmployeeDetailPage() {
           </ul>
           {can('payroll.manage') ? <SalarySection employeeId={record.id} /> : null}
           {can('employees.edit') ? (
-            <form className="mt-6 grid max-w-3xl gap-3 rounded-lg border border-line bg-white p-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => transfer.mutate(values))}>
+            <form className="mt-6 grid max-w-3xl gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => transfer.mutate(values))}>
               <h2 className="sm:col-span-2 text-lg font-semibold">Transfer</h2>
               <p className="sm:col-span-2 text-sm text-slate-600">The current primary assignment is closed and kept. It is not overwritten.</p>
               {error ? <div className="sm:col-span-2"><ErrorText>{error}</ErrorText></div> : null}
@@ -316,7 +316,7 @@ function SalarySection({ employeeId }: { employeeId: number }) {
         <p className="rounded-lg border border-dashed border-line bg-white px-4 py-3 text-sm text-slate-500">No salary recorded. This employee will not appear on payroll until a basic salary is set.</p>
       )}
       {editing ? (
-        <form className="mt-3 grid max-w-3xl gap-3 rounded-lg border border-line bg-white p-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+        <form className="mt-3 grid max-w-3xl gap-3 rounded-2xl border border-line bg-white shadow-sm p-4 sm:grid-cols-2" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
           {error ? <div className="sm:col-span-2"><ErrorText>{error}</ErrorText></div> : null}
           <Field label="Basic salary (GHS per month)"><input className={controlClass} type="number" min="0.01" step="0.01" inputMode="decimal" {...form.register('basicSalary', { required: true })} /></Field>
           <Field label="Allowances (GHS per month)"><input className={controlClass} type="number" min="0" step="0.01" inputMode="decimal" {...form.register('allowances')} /></Field>
@@ -331,7 +331,7 @@ function SalarySection({ employeeId }: { employeeId: number }) {
         </form>
       ) : null}
       {history.length > 1 ? (
-        <div className="mt-3 overflow-x-auto rounded-lg border border-line bg-white">
+        <div className="mt-3 overflow-x-auto rounded-2xl border border-line bg-white shadow-sm">
           <table className="min-w-full text-left text-sm">
             <thead className="bg-canvas text-xs uppercase tracking-wide text-slate-500">
               <tr>{['Effective from', 'Basic', 'Allowances', 'Deductions', 'Recorded by', 'Note'].map((header) => <th key={header} className="px-4 py-3">{header}</th>)}</tr>
@@ -356,5 +356,5 @@ function SalarySection({ employeeId }: { employeeId: number }) {
 }
 
 function Info({ label, value }: { label: string; value: ReactNode }) {
-  return <div className="rounded-lg border border-line bg-white px-4 py-3"><div className="text-xs uppercase tracking-wide text-slate-500">{label}</div><div className="mt-1 text-sm font-semibold">{value}</div></div>;
+  return <div className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3"><div className="text-xs uppercase tracking-wide text-slate-500">{label}</div><div className="mt-1 text-sm font-semibold">{value}</div></div>;
 }

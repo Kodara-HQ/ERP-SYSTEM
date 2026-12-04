@@ -8,7 +8,7 @@ import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Button, controlClass, ErrorText, Field } from '../components/ui';
 
-const fieldClass = 'h-12 w-full rounded-lg border border-line bg-white px-3.5 text-sm outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15';
+const fieldClass = 'h-12 w-full rounded-2xl border border-line bg-white shadow-sm px-3.5 text-sm outline-none transition focus:border-pine focus:ring-2 focus:ring-pine/15';
 
 type ResetMethod = 'email' | 'administrator';
 
@@ -266,7 +266,7 @@ export function PasswordPage() {
     <div className="flex min-h-screen flex-col bg-canvas">
       <div className="grid flex-1 place-items-center px-4">
       <form
-        className="w-full max-w-md rounded-lg border border-line bg-white p-6"
+        className="w-full max-w-md rounded-2xl border border-line bg-white shadow-sm p-6"
         onSubmit={form.handleSubmit(async (values) => {
           setError('');
           try {

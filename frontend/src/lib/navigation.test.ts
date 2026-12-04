@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSelfServiceOnly, visibleNavigation } from './navigation';
+import { canOpenPath, isSelfServiceOnly, visibleNavigation } from './navigation';
 
 describe('navigation permissions', () => {
   it('hides administration from an operational role', () => {
@@ -69,6 +69,15 @@ describe('navigation permissions', () => {
   it('shows change requests once when a user can both request and implement', () => {
     const items = visibleNavigation(['organisation.request_change', 'organisation.implement_change']);
     expect(items.filter((item) => item.to === '/organisation/changes')).toHaveLength(1);
+  });
+
+  it('shows My payslips and My profile only to accounts linked to an employee', () => {
+    const linked = visibleNavigation(['profile.view'], ['*'], true).map((item) => item.to);
+    expect(linked).toEqual(expect.arrayContaining(['/my/payslips', '/my/profile']));
+    const unlinked = visibleNavigation(['profile.view'], ['*'], false).map((item) => item.to);
+    expect(unlinked).not.toContain('/my/payslips');
+    expect(canOpenPath('/my/payslips', ['profile.view'], ['*'], true)).toBe(true);
+    expect(canOpenPath('/my/payslips', ['profile.view'], ['*'], false)).toBe(false);
   });
 
   it('gives a person with only their own work the self-service layout', () => {

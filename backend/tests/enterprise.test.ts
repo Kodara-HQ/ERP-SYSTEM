@@ -138,9 +138,28 @@ describe('enterprise workflows', () => {
     expect(smsByEmployee.get(other.body.data.id)).toMatchObject({ status: 'sent', recipient: '233244123456' });
     expect(smsByEmployee.get(hrPlace.employeeId)).toMatchObject({ status: 'skipped', recipient: null });
     expect((await request(app).post(`/api/v1/payroll/${id}/complete`).set(auth(session.accounts)).send()).body.data.status).toBe('completed');
+    // Ghana rules for June 2026: each 1000 + 100 salary pays 55 SSNIT and 73.63 PAYE before the
+    // other deductions (50 and the corrected 80), so net pay is 921.37 + 891.37.
+    const completed = await request(app).get(`/api/v1/payroll/${id}`).set(auth(session.accounts));
+    expect(completed.body.data.totalPaye).toBeCloseTo(147.26, 2);
+    expect(completed.body.data.totalEmployeeSsnit).toBeCloseTo(110, 2);
+    expect(completed.body.data.totalEmployerSsnit).toBeCloseTo(260, 2);
+    expect(completed.body.data.totalNet).toBeCloseTo(1812.74, 2);
     const report = await request(app).get('/api/v1/finance/reports?financialYear=2026').set(auth(session.accounts));
-    expect(report.body.data.profitAndLoss.expense).toBe(2070);
-    expect(report.body.data.departmentalExpenditure.reduce((sum: number, row: { amount: number }) => sum + row.amount, 0)).toBe(2070);
+    expect(report.body.data.profitAndLoss.expense).toBeCloseTo(1812.74, 2);
+    expect(report.body.data.departmentalExpenditure.reduce((sum: number, row: { amount: number }) => sum + row.amount, 0)).toBeCloseTo(1812.74, 2);
+
+    // Self service: the HR manager sees their own approved payslip and nobody else's.
+    const own = await request(app).get('/api/v1/payroll/my/payslips').set(auth(session.hr));
+    expect(own.status).toBe(200);
+    expect(own.body.data).toHaveLength(1);
+    expect(own.body.data[0]).toMatchObject({ employeeSsnit: 55, paye: 73.63, grossPay: 1100, paid: true, periodMonth: 6 });
+    const ownLine = (paidDetail.body.data.lines as Array<{ id: number; employeeId: number }>).find((line) => line.employeeId === hrPlace.employeeId)!;
+    const otherLine = (paidDetail.body.data.lines as Array<{ id: number; employeeId: number }>).find((line) => line.employeeId !== hrPlace.employeeId)!;
+    expect((await request(app).get(`/api/v1/payroll/my/payslips/${ownLine.id}`).set(auth(session.hr))).status).toBe(200);
+    expect((await request(app).get(`/api/v1/payroll/my/payslips/${otherLine.id}`).set(auth(session.hr))).status).toBe(404);
+    // The draft from May is not approved, so it never shows as a payslip.
+    expect((own.body.data as Array<{ periodMonth: number }>).some((slip) => slip.periodMonth === 5)).toBe(false);
   });
 
   it('lets HR set the basic salary when registering an employee and keeps salary history', async () => {

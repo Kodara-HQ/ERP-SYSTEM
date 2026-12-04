@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { ReportDownloads } from '../components/ReportDownloads';
-import { Badge, Button, controlClass, ErrorText, Field, PageHeader } from '../components/ui';
+import { Badge, Button, controlClass, ErrorText, Field, PageHeader, Stat } from '../components/ui';
 
 function message(error: unknown) {
   return error instanceof ApiError ? error.message : 'The request failed.';
@@ -34,7 +34,14 @@ const smsLabels: Record<SalarySms['status'], { text: string; className: string }
 };
 
 interface Detail extends Run {
-  lines: Array<{ id: number; employeeName: string; employeeNumber: string; department: string | null; basicSalary: number; allowances: number; deductions: number; netPay: number; sms: SalarySms | null }>;
+  totalPaye: number;
+  totalEmployeeSsnit: number;
+  totalEmployerSsnit: number;
+  lines: Array<{
+    id: number; employeeName: string; employeeNumber: string; department: string | null;
+    basicSalary: number; allowances: number; grossPay: number; employeeSsnit: number; paye: number; deductions: number; netPay: number;
+    sms: SalarySms | null;
+  }>;
   departments: Array<{ department: string; net: number }>;
   events: Array<{ id: number; action: string; toStatus: string; comment: string | null; actor: string }>;
   payments: Array<{ id: number; referenceNumber: string; lineId: number; status: string; amount: number; failureReason: string | null }>;
@@ -91,7 +98,7 @@ export function PayrollPage() {
           </Field>
           <Field label="Basic"><input className={controlClass} value={basic} onChange={(event) => setBasic(event.target.value)} /></Field>
           <Field label="Allowances"><input className={controlClass} value={allowances} onChange={(event) => setAllowances(event.target.value)} /></Field>
-          <Field label="Deductions"><input className={controlClass} value={deductions} onChange={(event) => setDeductions(event.target.value)} /></Field>
+          <Field label="Other deductions" hint="Loans, welfare and similar. PAYE and SSNIT are worked out for you."><input className={controlClass} value={deductions} onChange={(event) => setDeductions(event.target.value)} /></Field>
           <div className="sm:col-span-4"><Button type="submit">Save salary</Button></div>
         </form>
       ) : null}
@@ -119,10 +126,16 @@ export function PayrollPage() {
             <h2 className="text-lg font-semibold">{row.referenceNumber}</h2>
             <Badge value={row.status} />
           </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Stat label="Net pay" value={row.totalNet.toFixed(2)} hint={`${row.employeeCount} employees`} />
+            <Stat label="PAYE" value={row.totalPaye.toFixed(2)} hint="Income tax to remit to GRA" />
+            <Stat label="Employee SSNIT" value={row.totalEmployeeSsnit.toFixed(2)} hint="5.5% taken from basic salary" />
+            <Stat label="Employer SSNIT" value={row.totalEmployerSsnit.toFixed(2)} hint="13% paid by the company" />
+          </div>
           {row.departments.map((department) => <p key={department.department} className="text-sm">{department.department}: {department.net.toFixed(2)}</p>)}
           {row.lines.map((line) => (
             <article key={line.id} className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3 text-sm">
-              {line.employeeNumber} · {line.employeeName} · {line.department ?? 'No department'} · basic {line.basicSalary.toFixed(2)} · allowances {line.allowances.toFixed(2)} · deductions {line.deductions.toFixed(2)} · net {line.netPay.toFixed(2)}
+              {line.employeeNumber} · {line.employeeName} · {line.department ?? 'No department'} · basic {line.basicSalary.toFixed(2)} · allowances {line.allowances.toFixed(2)} · SSNIT {line.employeeSsnit.toFixed(2)} · PAYE {line.paye.toFixed(2)} · other deductions {line.deductions.toFixed(2)} · net {line.netPay.toFixed(2)}
               {row.payments.filter((payment) => payment.lineId === line.id).map((payment) => <div key={payment.id}>{payment.referenceNumber} · {payment.status}{payment.failureReason ? ` · ${payment.failureReason}` : ''}</div>)}
               {line.sms ? (
                 <div className={`mt-1 text-xs ${smsLabels[line.sms.status].className}`}>

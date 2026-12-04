@@ -222,7 +222,7 @@ export function DashboardPage() {
   const summary = useQuery({ queryKey: ['dashboard'], queryFn: () => api<Summary>('/v1/dashboard/summary') });
   const data = summary.data?.data;
   const { user } = useAuth();
-  const canOpen = (path: string) => canOpenPath(path, user?.permissions ?? [], user?.workspaces ?? []);
+  const canOpen = (path: string) => canOpenPath(path, user?.permissions ?? [], user?.workspaces ?? [], user?.employeeId != null);
   const [trendView, setTrendView] = useState<'requests' | 'spending'>('requests');
   const persona = personaFor(data);
   const copy = personas[persona];

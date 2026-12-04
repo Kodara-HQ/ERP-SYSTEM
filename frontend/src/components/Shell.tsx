@@ -95,9 +95,10 @@ export function Shell() {
   const [notesOpen, setNotesOpen] = useState(false);
   const permissions = user?.permissions ?? [];
   const workspaces = user?.workspaces ?? [];
-  const items = visibleNavigation(permissions, workspaces);
+  const hasEmployee = user?.employeeId != null;
+  const items = visibleNavigation(permissions, workspaces, hasEmployee);
   const selfService = isSelfServiceOnly(items);
-  const allowed = canOpenPath(location.pathname, permissions, workspaces);
+  const allowed = canOpenPath(location.pathname, permissions, workspaces, hasEmployee);
   const groups = [...new Set(items.map((item) => item.group))];
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => readStored('bajogo.nav.collapsed', {}));
   // The group holding the current page; the longest matching link wins (so /farm/daily belongs to Farm Operations).

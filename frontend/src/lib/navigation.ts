@@ -61,6 +61,8 @@ export interface NavItem {
   /** Set when the screen belongs to a department workspace. Personal tasks leave this empty. */
   workspace?: string;
   end?: boolean;
+  /** Shown only when the account is linked to an employee record. */
+  employeeOnly?: boolean;
 }
 
 export const navigation: NavItem[] = [
@@ -86,6 +88,8 @@ export const navigation: NavItem[] = [
   { group: 'My work', label: 'Leave', to: '/hr', icon: CalendarDays, permission: 'leave.apply', end: true },
   { group: 'HR', label: 'Leave', to: '/hr', icon: CalendarDays, permission: 'hr.view', workspace: 'hr', end: true },
   { group: 'My work', label: 'Attendance', to: '/hr/attendance', icon: CalendarCheck, permission: 'attendance.self' },
+  { group: 'My work', label: 'My payslips', to: '/my/payslips', icon: Banknote, permission: 'profile.view', employeeOnly: true },
+  { group: 'My work', label: 'My profile', to: '/my/profile', icon: UserRound, permission: 'profile.view', employeeOnly: true },
   { group: 'HR', label: 'Attendance', to: '/hr/attendance', icon: CalendarCheck, permission: 'hr.view', workspace: 'hr' },
   { group: 'HR', label: 'Recruitment', to: '/hr/recruitment', icon: UserPlus, permission: 'hr.view', workspace: 'hr' },
   { group: 'HR', label: 'Lifecycle', to: '/hr/lifecycle', icon: Waypoints, permission: 'hr.view', workspace: 'hr' },
@@ -144,9 +148,10 @@ function workspaceOpen(workspaces: string[], workspace?: string): boolean {
   return workspaces.includes('*') || workspaces.includes(workspace);
 }
 
-export function visibleNavigation(permissions: string[], workspaces: string[] = ['*']): NavItem[] {
+export function visibleNavigation(permissions: string[], workspaces: string[] = ['*'], hasEmployee = false): NavItem[] {
   const seen = new Set<string>();
   return navigation.filter((item) => {
+    if (item.employeeOnly && !hasEmployee) return false;
     if (!permissions.includes(item.permission) || !workspaceOpen(workspaces, item.workspace) || seen.has(item.to + item.label)) {
       return false;
     }
@@ -170,12 +175,12 @@ export function isSelfServiceOnly(items: NavItem[]): boolean {
   return items.length > 0 && items.every((item) => personalGroups.has(item.group));
 }
 
-export function canOpenPath(path: string, permissions: string[], workspaces: string[]): boolean {
+export function canOpenPath(path: string, permissions: string[], workspaces: string[], hasEmployee = false): boolean {
   if (path === '/' || path === '/privacy' || path === '/terms') return true;
   const matches = navigation.filter((item) => path === item.to || path.startsWith(`${item.to}/`));
   if (matches.length === 0) return false;
   const longest = Math.max(...matches.map((item) => item.to.length));
   const candidates = matches.filter((item) => item.to.length === longest);
-  const visible = visibleNavigation(permissions, workspaces);
+  const visible = visibleNavigation(permissions, workspaces, hasEmployee);
   return candidates.some((item) => visible.some((entry) => entry.to === item.to && entry.permission === item.permission));
 }

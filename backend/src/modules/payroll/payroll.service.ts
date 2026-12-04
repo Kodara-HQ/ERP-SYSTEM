@@ -14,6 +14,7 @@ import { env } from '../../config/env';
 import { dispatchSms, dispatchSmsInBackground, formatCedis, queueSms, resetForRetry } from '../../services/sms';
 import type { AuthContext } from '../../types/auth';
 import { HttpError, notFound } from '../../utils/httpError';
+import { calculatePayLine, NegativeNetPayError, type PayLine, type StatutoryScheme } from './statutory';
 
 type Actor = { userId: number; ipAddress: string | null; userAgent: string | null };
 
@@ -103,6 +104,9 @@ function mapRun(row: RowDataPacket) {
     totalAllowances: Number(row.total_allowances),
     totalDeductions: Number(row.total_deductions),
     totalNet: Number(row.total_net),
+    totalPaye: Number(row.total_paye ?? 0),
+    totalEmployeeSsnit: Number(row.total_employee_ssnit ?? 0),
+    totalEmployerSsnit: Number(row.total_employer_ssnit ?? 0),
     approvalRequestId: row.approval_request_id == null ? null : Number(row.approval_request_id),
   };
 }
@@ -111,15 +115,75 @@ async function refreshTotals(db: Db, runId: number) {
   const totals = await queryOne<RowDataPacket>(
     db,
     `SELECT COUNT(*) AS employees, COALESCE(SUM(basic_salary), 0) AS basic, COALESCE(SUM(allowances), 0) AS allowances,
-            COALESCE(SUM(deductions), 0) AS deductions, COALESCE(SUM(net_pay), 0) AS net
+            COALESCE(SUM(deductions), 0) AS deductions, COALESCE(SUM(net_pay), 0) AS net,
+            COALESCE(SUM(paye), 0) AS paye, COALESCE(SUM(employee_ssnit), 0) AS employee_ssnit,
+            COALESCE(SUM(employer_ssnit), 0) AS employer_ssnit
      FROM payroll_lines WHERE payroll_run_id = ?`,
     [runId],
   );
   await execute(
     db,
-    `UPDATE payroll_runs SET employee_count = ?, total_basic = ?, total_allowances = ?, total_deductions = ?, total_net = ? WHERE id = ?`,
-    [Number(totals?.employees ?? 0), Number(totals?.basic ?? 0), Number(totals?.allowances ?? 0), Number(totals?.deductions ?? 0), Number(totals?.net ?? 0), runId],
+    `UPDATE payroll_runs SET employee_count = ?, total_basic = ?, total_allowances = ?, total_deductions = ?, total_net = ?,
+            total_paye = ?, total_employee_ssnit = ?, total_employer_ssnit = ?
+     WHERE id = ?`,
+    [
+      Number(totals?.employees ?? 0), Number(totals?.basic ?? 0), Number(totals?.allowances ?? 0), Number(totals?.deductions ?? 0),
+      Number(totals?.net ?? 0), Number(totals?.paye ?? 0), Number(totals?.employee_ssnit ?? 0), Number(totals?.employer_ssnit ?? 0), runId,
+    ],
   );
+}
+
+/** Ghana rules apply unless the payroll_statutory_scheme setting is "none". */
+async function statutoryScheme(db: Db): Promise<StatutoryScheme> {
+  const setting = await queryOne<RowDataPacket>(db, 'SELECT setting_value FROM system_settings WHERE setting_key = ?', ['payroll_statutory_scheme']);
+  const value = setting ? String(setting.setting_value).replace(/^"|"$/g, '') : 'GH';
+  return value === 'none' ? 'none' : 'GH';
+}
+
+function payLine(input: { basicSalary: number; allowances: number; deductions: number }, scheme: StatutoryScheme, year: number, month: number): PayLine {
+  try {
+    return calculatePayLine({ ...input, scheme, year, month });
+  } catch (error) {
+    if (error instanceof NegativeNetPayError) throw new HttpError(422, error.message, 'NEGATIVE_NET');
+    throw error;
+  }
+}
+
+const lineColumns = `basic_salary, allowances, deductions, net_pay, gross_pay, employee_ssnit, employer_ssnit,
+  ssnit_tier1, ssnit_tier2, chargeable_income, paye, statutory_scheme`;
+
+function lineValues(line: PayLine) {
+  return [
+    line.basicSalary, line.allowances, line.deductions, line.netPay, line.grossPay, line.employeeSsnit, line.employerSsnit,
+    line.tier1, line.tier2, line.chargeableIncome, line.paye, line.statutoryScheme,
+  ];
+}
+
+async function insertLine(db: Db, runId: number, employeeId: number, departmentId: number | null, line: PayLine) {
+  await execute(
+    db,
+    `INSERT INTO payroll_lines (payroll_run_id, employee_id, department_id, ${lineColumns})
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [runId, employeeId, departmentId, ...lineValues(line)],
+  );
+}
+
+/** A stored line as the payslip shows it. */
+function mapLineFigures(line: RowDataPacket) {
+  return {
+    basicSalary: Number(line.basic_salary),
+    allowances: Number(line.allowances),
+    grossPay: Number(line.gross_pay) || Number(line.basic_salary) + Number(line.allowances),
+    employeeSsnit: Number(line.employee_ssnit ?? 0),
+    employerSsnit: Number(line.employer_ssnit ?? 0),
+    ssnitTier1: Number(line.ssnit_tier1 ?? 0),
+    ssnitTier2: Number(line.ssnit_tier2 ?? 0),
+    chargeableIncome: Number(line.chargeable_income ?? 0),
+    paye: Number(line.paye ?? 0),
+    deductions: Number(line.deductions),
+    netPay: Number(line.net_pay),
+    statutoryScheme: line.statutory_scheme == null ? null : String(line.statutory_scheme),
+  };
 }
 
 function netOf(basic: number, allowances: number, deductions: number) {
@@ -278,10 +342,7 @@ export async function getPayroll(auth: AuthContext, id: number) {
       employeeNumber: String(line.employee_number),
       employeeName: `${line.first_name} ${line.last_name}`,
       department: line.department_name == null ? null : String(line.department_name),
-      basicSalary: Number(line.basic_salary),
-      allowances: Number(line.allowances),
-      deductions: Number(line.deductions),
-      netPay: Number(line.net_pay),
+      ...mapLineFigures(line),
       sms: smsByLine.get(Number(line.id)) ?? null,
     })),
     departments: [...departments].map(([department, net]) => ({ department, net: dollars(net) })),
@@ -335,14 +396,13 @@ export async function createPayroll(auth: AuthContext, input: { year: number; mo
        VALUES (?, ?, ?, ?, 'draft', ?)`,
       [companyId, reference, input.year, input.month, auth.userId],
     );
+    const scheme = await statutoryScheme(connection);
     for (const person of people) {
-      const net = netOf(Number(person.basic_salary), Number(person.allowances), Number(person.deductions));
-      await execute(
-        connection,
-        `INSERT INTO payroll_lines (payroll_run_id, employee_id, department_id, basic_salary, allowances, deductions, net_pay)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [created.insertId, person.employee_id, person.department_id, person.basic_salary, person.allowances, person.deductions, net],
+      const line = payLine(
+        { basicSalary: Number(person.basic_salary), allowances: Number(person.allowances), deductions: Number(person.deductions) },
+        scheme, input.year, input.month,
       );
+      await insertLine(connection, created.insertId, Number(person.employee_id), person.department_id == null ? null : Number(person.department_id), line);
     }
     await refreshTotals(connection, created.insertId);
     await addEvent(connection, created.insertId, auth.userId, 'prepare', null, 'draft', null);
@@ -361,14 +421,17 @@ export async function updatePayrollLines(auth: AuthContext, id: number, lines: A
     const run = await queryOne<RowDataPacket>(connection, 'SELECT * FROM payroll_runs WHERE id = ? FOR UPDATE', [id]);
     if (!run) throw notFound('Payroll');
     if (!editable.has(String(run.status))) throw new HttpError(409, 'Submitted payroll figures can only change through a return or a correction.', 'PAYROLL_LOCKED');
+    const scheme = await statutoryScheme(connection);
     for (const line of lines) {
       const existing = await queryOne<RowDataPacket>(connection, 'SELECT id FROM payroll_lines WHERE id = ? AND payroll_run_id = ?', [line.id, id]);
       if (!existing) throw notFound('Payroll line');
-      const net = netOf(line.basicSalary, line.allowances, line.deductions);
+      const figures = payLine(line, scheme, Number(run.period_year), Number(run.period_month));
       await execute(
         connection,
-        'UPDATE payroll_lines SET basic_salary = ?, allowances = ?, deductions = ?, net_pay = ? WHERE id = ?',
-        [line.basicSalary, line.allowances, line.deductions, net, line.id],
+        `UPDATE payroll_lines SET basic_salary = ?, allowances = ?, deductions = ?, net_pay = ?, gross_pay = ?, employee_ssnit = ?,
+                employer_ssnit = ?, ssnit_tier1 = ?, ssnit_tier2 = ?, chargeable_income = ?, paye = ?, statutory_scheme = ?
+         WHERE id = ?`,
+        [...lineValues(figures), line.id],
       );
     }
     await refreshTotals(connection, id);
@@ -696,12 +759,13 @@ export async function correctPayroll(auth: AuthContext, id: number, actor: Actor
       [run.company_id, reference, run.period_year, run.period_month, auth.userId],
     );
     const lines = await query<RowDataPacket[]>(connection, 'SELECT * FROM payroll_lines WHERE payroll_run_id = ?', [id]);
+    // The correction starts from the approved figures, tax included; HR recalculates any line it edits.
     for (const line of lines) {
       await execute(
         connection,
-        `INSERT INTO payroll_lines (payroll_run_id, employee_id, department_id, basic_salary, allowances, deductions, net_pay)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [created.insertId, line.employee_id, line.department_id, line.basic_salary, line.allowances, line.deductions, line.net_pay],
+        `INSERT INTO payroll_lines (payroll_run_id, employee_id, department_id, ${lineColumns})
+         SELECT ?, employee_id, department_id, ${lineColumns} FROM payroll_lines WHERE id = ?`,
+        [created.insertId, line.id],
       );
     }
     await refreshTotals(connection, created.insertId);
@@ -713,6 +777,70 @@ export async function correctPayroll(auth: AuthContext, id: number, actor: Actor
     });
     return mapRun((await queryOne<RowDataPacket>(connection, 'SELECT * FROM payroll_runs WHERE id = ?', [created.insertId]))!);
   });
+}
+
+/** Payroll a person may see on their own payslip: approved by the CEO and not replaced by a correction. */
+const payslipStatuses = ['approved', 'ready_for_payment', 'partially_paid', 'paid', 'payment_failed', 'completed'];
+
+function ownEmployeeId(auth: AuthContext): number {
+  if (!auth.employeeId) throw new HttpError(404, 'This account is not linked to an employee record.', 'NO_EMPLOYEE');
+  return auth.employeeId;
+}
+
+const payslipSelect = `
+  SELECT l.*, r.reference_number, r.period_year, r.period_month, r.status AS run_status,
+         e.employee_number, e.first_name, e.last_name, d.name AS department_name,
+         p.status AS payment_status, p.payment_date, p.reference_number AS payment_reference,
+         c.currency_code, COALESCE(c.trading_name, c.legal_name) AS company_name
+  FROM payroll_lines l
+  JOIN payroll_runs r ON r.id = l.payroll_run_id
+  JOIN employees e ON e.id = l.employee_id
+  JOIN companies c ON c.id = r.company_id
+  LEFT JOIN departments d ON d.id = l.department_id
+  LEFT JOIN salary_payments p ON p.payroll_line_id = l.id AND p.status = 'paid'`;
+
+function mapPayslip(row: RowDataPacket) {
+  return {
+    id: Number(row.id),
+    payrollReference: String(row.reference_number),
+    periodYear: Number(row.period_year),
+    periodMonth: Number(row.period_month),
+    period: periodLabel(Number(row.period_year), Number(row.period_month)),
+    employeeNumber: String(row.employee_number),
+    employeeName: `${row.first_name} ${row.last_name}`,
+    department: row.department_name == null ? null : String(row.department_name),
+    companyName: String(row.company_name),
+    currency: String(row.currency_code ?? 'GHS'),
+    paid: row.payment_status === 'paid',
+    paymentDate: row.payment_date == null ? null : String(row.payment_date).slice(0, 10),
+    paymentReference: row.payment_reference == null ? null : String(row.payment_reference),
+    ...mapLineFigures(row),
+  };
+}
+
+export async function listOwnPayslips(auth: AuthContext) {
+  const employeeId = ownEmployeeId(auth);
+  const rows = await query<RowDataPacket[]>(
+    pool,
+    `${payslipSelect}
+     WHERE l.employee_id = ? AND r.status IN (${payslipStatuses.map(() => '?').join(', ')})
+     ORDER BY r.period_year DESC, r.period_month DESC, l.id DESC
+     LIMIT 60`,
+    [employeeId, ...payslipStatuses],
+  );
+  return rows.map(mapPayslip);
+}
+
+export async function getOwnPayslip(auth: AuthContext, lineId: number) {
+  const employeeId = ownEmployeeId(auth);
+  const row = await queryOne<RowDataPacket>(
+    pool,
+    `${payslipSelect}
+     WHERE l.id = ? AND l.employee_id = ? AND r.status IN (${payslipStatuses.map(() => '?').join(', ')})`,
+    [lineId, employeeId, ...payslipStatuses],
+  );
+  if (!row) throw notFound('Payslip');
+  return mapPayslip(row);
 }
 
 export async function payrollReport(auth: AuthContext) {

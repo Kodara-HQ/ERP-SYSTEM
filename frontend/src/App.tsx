@@ -90,6 +90,9 @@ const loadReportsPage = () => import('./pages/ReportsPage');
 const ReportsPage = lazyPage(loadReportsPage, 'ReportsPage');
 const loadPayrollPage = () => import('./pages/PayrollPage');
 const PayrollPage = lazyPage(loadPayrollPage, 'PayrollPage');
+const loadSelfServicePages = () => import('./pages/SelfServicePages');
+const MyPayslipsPage = lazyPage(loadSelfServicePages, 'MyPayslipsPage');
+const MyProfilePage = lazyPage(loadSelfServicePages, 'MyProfilePage');
 const loadSettingsPage = () => import('./pages/SettingsPage');
 const SettingsPage = lazyPage(loadSettingsPage, 'SettingsPage');
 const loadWorkflowsPage = () => import('./pages/WorkflowsPage');
@@ -101,7 +104,7 @@ const WebsiteEnquiriesPage = lazyPage(loadWebsiteAdmin, 'WebsiteEnquiriesPage');
 
 /** After the first page is on screen, fetch the other pages quietly so later clicks open at once. */
 export function prefetchPages(): void {
-  for (const load of [loadApprovalsPage, loadAuditPage, loadChangeRequestsPage, loadCompanyPage, loadDashboardPage, loadManagementPages, loadFarmPages, loadFarmPages2, loadEmployeesPage, loadHrPages, loadFinancePages, loadSupplyPages, loadOrganisationPages, loadRolesPage, loadUsersPage, loadLegalPages, loadLegalPage, loadOperationsPage, loadExecutivePage, loadReportsPage, loadPayrollPage, loadSettingsPage, loadWorkflowsPage, loadWebsiteAdmin]) load().catch(() => undefined);
+  for (const load of [loadApprovalsPage, loadAuditPage, loadChangeRequestsPage, loadCompanyPage, loadDashboardPage, loadManagementPages, loadFarmPages, loadFarmPages2, loadEmployeesPage, loadHrPages, loadFinancePages, loadSupplyPages, loadOrganisationPages, loadRolesPage, loadUsersPage, loadLegalPages, loadLegalPage, loadOperationsPage, loadExecutivePage, loadReportsPage, loadPayrollPage, loadSelfServicePages, loadSettingsPage, loadWorkflowsPage, loadWebsiteAdmin]) load().catch(() => undefined);
 }
 
 function Guard({ children }: { children: ReactNode }) {
@@ -160,6 +163,8 @@ export function App() {
         <Route path="/finance/budgets" element={<BudgetsPage />} />
         <Route path="/finance/reports" element={<FinanceReportsPage />} />
         <Route path="/payroll" element={<PayrollPage />} />
+        <Route path="/my/payslips" element={<MyPayslipsPage />} />
+        <Route path="/my/profile" element={<MyProfilePage />} />
         <Route path="/legal" element={<LegalPage />} />
         <Route path="/operations" element={<OperationsPage />} />
         <Route path="/farm" element={<FarmOverviewPage />} />

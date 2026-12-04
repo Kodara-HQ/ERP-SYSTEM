@@ -12,7 +12,9 @@ import {
   failSalary,
   forwardPayroll,
   getEmployeeSalary,
+  getOwnPayslip,
   getPayroll,
+  listOwnPayslips,
   listCompensation,
   listPayroll,
   paySalaries,
@@ -44,6 +46,16 @@ function actor(req: Request) {
 
 export const payrollRouter = Router();
 payrollRouter.use(requireAuth);
+
+// Self service: a person's own approved payslips. No payroll permission is needed; the query is
+// limited to the employee linked to the signed-in account. Registered before '/:id'.
+payrollRouter.get('/my/payslips', asyncRoute(async (req, res) => {
+  res.json({ data: await listOwnPayslips(req.auth!) });
+}));
+
+payrollRouter.get('/my/payslips/:id', validate({ params: idParamSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await getOwnPayslip(req.auth!, Number(req.params.id)) });
+}));
 
 payrollRouter.get('/compensation', asyncRoute(async (req, res) => {
   res.json({ data: await listCompensation(req.auth!) });

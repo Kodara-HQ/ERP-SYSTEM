@@ -26,3 +26,11 @@ textarea:focus-visible {
   outline: 2px solid #545233;
   outline-offset: 2px;
 }
+
+/* Printing a payslip or report: only the page content, without the menu, top bar or footer. */
+@media print {
+  aside, header, footer, .no-print { display: none !important; }
+  html, body, #root, main { height: auto !important; overflow: visible !important; background: #fff !important; }
+  .h-screen { height: auto !important; overflow: visible !important; }
+  .print-area { border: 0 !important; box-shadow: none !important; }
+}

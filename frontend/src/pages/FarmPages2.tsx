@@ -225,9 +225,9 @@ export function FarmProducePage() {
       <PageTitle title="Farm Produce & Storage" description="Harvested produce across stores, from verified harvests and Inventory stock movements. Dispatches leave through Haulage." />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={Wheat} label="Harvested into stock" value={kg(total('harvested'))} />
-        <StatCard icon={PackageCheck} label="In storage" value={kg(total('inStorage'))} tone="bg-khaki text-navy" />
+        <StatCard icon={PackageCheck} label="In storage" value={kg(total('inStorage'))} tone="bg-violet-50 text-brand-violet" />
         <StatCard icon={Truck} label="Dispatched" value={kg(total('dispatched'))} tone="bg-[#e3ecf9] text-[#2f5ea8]" />
-        <StatCard icon={ClipboardList} label="Sold or otherwise used" value={kg(total('otherUse'))} tone="bg-navy text-khaki" />
+        <StatCard icon={ClipboardList} label="Sold or otherwise used" value={kg(total('otherUse'))} tone="bg-green-50 text-green-600" />
       </div>
       <DataTable rows={rows.data} loading={rows.isLoading} error={rows.error} rowKey={(row) => `${row.itemId}-${row.warehouseId}`} search={(row) => `${row.itemName} ${row.warehouseName} ${row.harvestSources ?? ''}`}
         columns={[
@@ -446,7 +446,8 @@ export function FarmDispatchPage() {
 interface ReportResult { title: string; tables: Array<{ title: string; columns: string[]; rows: Array<Array<string | number>> }> }
 
 export function FarmReportsPage() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
+  const companyName = user?.company?.name ?? 'Company';
   const meta = useMeta();
   const [code, setCode] = useState('daily_operations');
   const [period, setPeriod] = useState<PeriodValue>({ period: 'month', from: `${today().slice(0, 8)}01`, to: today() });
@@ -470,7 +471,7 @@ export function FarmReportsPage() {
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {can('farm.export') ? <>
-            <a className="inline-flex h-10 items-center rounded-md bg-pine px-3.5 text-sm font-semibold text-cream hover:bg-navy" href={`/api/v1/farm/reports/${code}/export.pdf?${query}`}>Download PDF</a>
+            <a className="inline-flex h-10 items-center rounded-md bg-pine px-3.5 text-sm font-semibold text-white hover:bg-navy" href={`/api/v1/farm/reports/${code}/export.pdf?${query}`}>Download PDF</a>
             <a className="inline-flex h-10 items-center rounded-md border border-line bg-white px-3.5 text-sm font-semibold hover:bg-cream" href={`/api/v1/farm/reports/${code}/export.xlsx?${query}`}>Download Excel</a>
           </> : null}
           <Button variant="secondary" onClick={() => window.print()}>Print</Button>
@@ -479,7 +480,7 @@ export function FarmReportsPage() {
       <LoadState loading={report.isLoading} error={report.error}>
         {report.data ? (
           <article className="rounded-xl border border-line bg-white p-4 shadow-card print:border-0 print:p-0 print:shadow-none">
-            <div className="mb-3 flex items-center gap-3"><img src="/brand/bajogo-mark.png" alt="" className="h-10 w-10 rounded-full" /><div><div className="text-xs font-semibold uppercase tracking-wide text-olive">BAJOGO ENTERPRISE</div><h2 className="text-lg font-bold text-ink">{report.data.title}</h2></div></div>
+            <div className="mb-3 flex items-center gap-3"><img src="/brand/logo.svg" alt="" className="h-10 w-10 rounded-xl" /><div><div className="text-xs font-semibold uppercase tracking-wide text-olive">{companyName}</div><h2 className="text-lg font-bold text-ink">{report.data.title}</h2></div></div>
             {report.data.tables.map((table) => (
               <div key={table.title} className="mb-5">
                 <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">{table.title}</h3>
@@ -489,7 +490,7 @@ export function FarmReportsPage() {
                 </table></div>
               </div>
             ))}
-            <p className="text-xs text-slate-500">Generated {new Date().toLocaleString()} from BAJOGO ERP records.</p>
+            <p className="text-xs text-slate-500">Generated {new Date().toLocaleString()} from {companyName} records.</p>
           </article>
         ) : null}
       </LoadState>

@@ -68,7 +68,7 @@ export function PageTitle({ title, description, action }: { title: string; descr
   );
 }
 
-export function StatCard({ label: title, value, note, icon: Icon, to, tone = 'bg-pine text-cream' }: { label: string; value: ReactNode; note?: string; icon: LucideIcon; to?: string; tone?: string }) {
+export function StatCard({ label: title, value, note, icon: Icon, to, tone = 'bg-blue-50 text-brand-blue' }: { label: string; value: ReactNode; note?: string; icon: LucideIcon; to?: string; tone?: string }) {
   const body = (
     <>
       <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${tone}`}><Icon size={20} /></span>
@@ -289,7 +289,7 @@ export function PeriodPicker({ value, onChange }: { value: PeriodValue; onChange
       <div className="flex flex-wrap rounded-2xl border border-line bg-white shadow-sm p-0.5">
         {options.map(([key, text]) => (
           <button key={key} type="button" onClick={() => onChange({ ...value, period: key })}
-            className={`rounded-md px-3 py-1.5 text-sm font-semibold ${value.period === key ? 'bg-pine text-cream' : 'text-slate-600 hover:bg-canvas'}`}>{text}</button>
+            className={`rounded-md px-3 py-1.5 text-sm font-semibold ${value.period === key ? 'bg-pine text-white' : 'text-slate-600 hover:bg-canvas'}`}>{text}</button>
         ))}
       </div>
       {value.period === 'custom' ? (

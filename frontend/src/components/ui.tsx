@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes
 import { createPortal } from 'react-dom';
 
 /*
- * Shared building blocks. The layout follows the Zentrix HR interface; every colour is a BAJOGO
- * token from tailwind.config.js (navy, pine, cream, khaki, olive, line, canvas, ink).
+ * Shared building blocks in the platform design system: white rounded cards on a soft canvas,
+ * Poppins headings, blue primary actions and green calls to action. Colours are tokens from
+ * tailwind.config.js.
  */
 
 export function Button({
@@ -11,17 +12,18 @@ export function Button({
   small = false,
   className = '',
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'navy'; small?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'navy' | 'cta'; small?: boolean }) {
   const styles = {
-    primary: 'bg-pine text-cream hover:bg-navy',
-    navy: 'bg-navy text-cream hover:bg-ink',
-    secondary: 'border border-line bg-white text-ink hover:bg-canvas',
-    danger: 'border border-[#e7c7c7] bg-white text-[#8d2f2f] hover:bg-[#fdf6f6]',
+    primary: 'bg-pine text-white shadow-sm hover:bg-[#0858b4]',
+    cta: 'bg-brand-green text-white shadow-sm hover:bg-brand-green-dark',
+    navy: 'bg-navy text-white hover:bg-slate-700',
+    secondary: 'border border-line bg-white text-ink hover:border-slate-300 hover:bg-canvas',
+    danger: 'border border-red-200 bg-white text-red-700 hover:bg-red-50',
     ghost: 'text-slate-600 hover:bg-canvas',
   }[variant];
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${small ? 'h-8 px-2.5 text-sm' : 'h-10 px-3.5 text-sm'} ${styles} ${className}`}
+      className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${small ? 'h-8 px-3 text-sm' : 'h-10 px-4 text-sm'} ${styles} ${className}`}
       {...props}
     />
   );
@@ -33,22 +35,22 @@ export function Field({ label, error, hint, children }: { label: string; error?:
       <span className="mb-1.5 block font-semibold text-slate-700">{label}</span>
       {children}
       {hint && !error ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
-      {error ? <span className="mt-1 block text-xs text-[#8d2f2f]">{error}</span> : null}
+      {error ? <span className="mt-1 block text-xs text-red-700">{error}</span> : null}
     </label>
   );
 }
 
-export const controlClass = 'h-10 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none transition-colors focus:border-pine';
+export const controlClass = 'h-10 w-full rounded-xl border border-line bg-white px-3 text-sm outline-none transition-colors placeholder:text-slate-400 focus:border-brand-blue focus:ring-4 focus:ring-brand-blue/10';
 
 export type Tone = 'neutral' | 'good' | 'waiting' | 'bad' | 'info' | 'strong';
 
 const toneClass: Record<Tone, string> = {
-  neutral: 'bg-cream text-pine ring-1 ring-inset ring-khaki/60',
-  good: 'bg-[#e6eedb] text-[#3f5a2a]',
-  waiting: 'bg-[#f6ecd0] text-[#7a5a1c]',
-  bad: 'bg-[#f8e3df] text-[#8d2f2f]',
-  info: 'bg-khaki/70 text-navy',
-  strong: 'bg-pine text-cream',
+  neutral: 'bg-slate-100 text-slate-700',
+  good: 'bg-green-50 text-green-700 ring-1 ring-inset ring-green-600/15',
+  waiting: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/15',
+  bad: 'bg-red-50 text-red-700 ring-1 ring-inset ring-red-600/15',
+  info: 'bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-600/15',
+  strong: 'bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/15',
 };
 
 const goodStates = new Set([
@@ -81,7 +83,7 @@ export function statusTone(value?: string | null): Tone {
 export function Badge({ value, tone, children }: { value?: string; tone?: Tone; children?: ReactNode }) {
   const resolved = tone ?? statusTone(value);
   return (
-    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${toneClass[resolved]}`}>
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${toneClass[resolved]}`}>
       {children ?? value?.replaceAll('_', ' ')}
     </span>
   );
@@ -94,19 +96,19 @@ export function Modal({ title, children, onClose, wide = false }: { title: strin
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy/50 p-3 sm:items-center" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-3 backdrop-blur-sm sm:items-center" onMouseDown={onClose}>
       <div
-        className={`max-h-[92vh] w-full overflow-auto rounded-2xl bg-white shadow-2xl ${wide ? 'max-w-4xl' : 'max-w-xl'}`}
+        className={`max-h-[92vh] w-full overflow-auto rounded-3xl bg-white shadow-lift ${wide ? 'max-w-4xl' : 'max-w-xl'}`}
         onMouseDown={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label={title}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-5 py-4">
-          <h2 className="text-lg font-semibold text-navy">{title}</h2>
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-6 py-4">
+          <h2 className="font-display text-lg font-semibold text-navy">{title}</h2>
           <button className="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-canvas" onClick={onClose} type="button">Close</button>
         </div>
-        <div className="px-5 py-4">{children}</div>
+        <div className="px-6 py-5">{children}</div>
       </div>
     </div>
   );
@@ -130,10 +132,10 @@ export function Confirm({
 export function PageHeader({ title, description, action, children }: { title: ReactNode; description?: ReactNode; action?: ReactNode; children?: ReactNode }) {
   const right = action ?? children;
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-navy">{title}</h1>
-        {description ? <p className="mt-1 max-w-3xl text-sm text-slate-600">{description}</p> : null}
+        <h1 className="font-display text-2xl font-bold tracking-tight text-navy sm:text-[28px]">{title}</h1>
+        {description ? <p className="mt-1.5 max-w-3xl text-sm text-slate-500">{description}</p> : null}
       </div>
       {right ? <div className="flex flex-wrap items-center gap-2">{right}</div> : null}
     </div>
@@ -143,10 +145,10 @@ export function PageHeader({ title, description, action, children }: { title: Re
 /** A card. Use `title` for a heading inside it and `action` for a button beside that heading. */
 export function Panel({ title, action, children, className = '' }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-line bg-white p-4 shadow-sm ${className}`}>
+    <section className={`rounded-2xl border border-line/80 bg-white p-5 shadow-card ${className}`}>
       {title || action ? (
-        <div className="mb-3 flex items-center justify-between gap-3">
-          {title ? <h2 className="font-semibold text-navy">{title}</h2> : <span />}
+        <div className="mb-4 flex items-center justify-between gap-3">
+          {title ? <h2 className="font-display text-[15px] font-semibold text-navy">{title}</h2> : <span />}
           {action}
         </div>
       ) : null}
@@ -158,9 +160,9 @@ export function Panel({ title, action, children, className = '' }: { title?: Rea
 /** One figure with its label, for the row of numbers at the top of a page. */
 export function Stat({ label, value, hint }: { label: ReactNode; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-line bg-white px-4 py-3 shadow-sm">
-      <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-olive">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums text-navy">{value}</div>
+    <div className="rounded-2xl border border-line/80 bg-white px-5 py-4 shadow-card">
+      <div className="text-sm text-slate-500">{label}</div>
+      <div className="mt-1 font-display text-2xl font-bold tabular-nums text-navy">{value}</div>
       {hint ? <div className="mt-1 text-xs text-slate-500">{hint}</div> : null}
     </div>
   );
@@ -176,7 +178,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readon
           role="tab"
           aria-selected={value === tab.value}
           className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold transition-colors ${
-            value === tab.value ? 'border-pine text-navy' : 'border-transparent text-slate-500 hover:text-navy'
+            value === tab.value ? 'border-brand-blue text-pine' : 'border-transparent text-slate-500 hover:text-navy'
           }`}
           onClick={() => onChange(tab.value)}
           type="button"
@@ -194,12 +196,12 @@ export function Table({ columns, rows, onRow, empty = 'Nothing to show yet.' }: 
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="text-[11px] uppercase tracking-[0.12em] text-olive">
-          <tr>{columns.map((column, index) => <th key={index} className="border-b border-line px-3 py-2 font-semibold">{column}</th>)}</tr>
+        <thead className="bg-canvas/70 text-xs text-slate-500">
+          <tr>{columns.map((column, index) => <th key={index} className="border-b border-line px-3 py-2.5 font-semibold first:rounded-tl-xl last:rounded-tr-xl">{column}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={index} className={onRow ? 'cursor-pointer hover:bg-canvas' : ''} onClick={() => onRow?.(index)}>
+            <tr key={index} className={`transition-colors ${onRow ? 'cursor-pointer hover:bg-cream/60' : 'hover:bg-canvas/60'}`} onClick={() => onRow?.(index)}>
               {row.map((cell, cellIndex) => <td key={cellIndex} className="border-b border-line/60 px-3 py-2.5 align-top">{cell}</td>)}
             </tr>
           ))}
@@ -289,7 +291,7 @@ export function SearchSelect({
       {open ? createPortal(
         <ul
           ref={menu}
-          className="fixed z-[80] max-h-56 overflow-auto rounded-lg border border-line bg-white py-1 shadow-lg"
+          className="fixed z-[80] max-h-56 overflow-auto rounded-xl border border-line bg-white py-1 shadow-lift"
           style={box.upward
             ? { left: box.left, width: box.width, bottom: window.innerHeight - box.top + 4 }
             : { left: box.left, width: box.width, top: box.top + 4 }}
@@ -299,7 +301,7 @@ export function SearchSelect({
             <li key={`${option.value}-${option.label}`}>
               <button
                 type="button"
-                className={`w-full px-3 py-1.5 text-left text-sm hover:bg-canvas ${index === active || option.value === value ? 'bg-cream text-navy' : 'text-ink'}`}
+                className={`w-full px-3 py-1.5 text-left text-sm hover:bg-canvas ${index === active || option.value === value ? 'bg-cream text-pine' : 'text-ink'}`}
                 onMouseEnter={() => setActive(index)}
                 onMouseDown={(event) => { event.preventDefault(); choose(option.value); }}
               >
@@ -316,9 +318,9 @@ export function SearchSelect({
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-2xl border border-dashed border-line bg-white px-4 py-10 text-center text-sm text-slate-500">{children}</div>;
+  return <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 px-4 py-12 text-center text-sm text-slate-500">{children}</div>;
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
-  return <div className="rounded-lg border border-[#e7c7c7] bg-[#fdf6f6] px-3 py-2 text-sm text-[#8d2f2f]">{children}</div>;
+  return <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{children}</div>;
 }

@@ -3,6 +3,10 @@ import path from 'node:path';
 import type { Response } from 'express';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
+import { env } from '../config/env';
+import { pool } from '../database/pool';
+import { queryOne, type RowDataPacket } from '../database/query';
+import { currentTenant, DEFAULT_SLUG } from '../database/tenantContext';
 
 const logoPath = path.resolve(__dirname, '../../assets/bajogo-mark.png');
 
@@ -27,7 +31,7 @@ function sheetName(title: string, used: Set<string>): string {
 
 export async function workbookBuffer(title: string, tables: ReportTable[]): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'BAJOGO ERP';
+  workbook.creator = env.platform.name;
   workbook.title = title;
   const used = new Set<string>();
   const sheets = tables.length > 0 ? tables : [{ title: 'Report', columns: ['Note'], rows: [['No rows']] }];
@@ -82,7 +86,7 @@ function drawTable(doc: InstanceType<typeof PDFDocument>, table: ReportTable) {
   doc.moveDown();
 }
 
-export function pdfBuffer(title: string, tables: ReportTable[]): Promise<Buffer> {
+export function pdfBuffer(title: string, tables: ReportTable[], tenantName?: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 48, size: 'A4' });
     const chunks: Buffer[] = [];
@@ -91,13 +95,16 @@ export function pdfBuffer(title: string, tables: ReportTable[]): Promise<Buffer>
     doc.on('error', reject);
     const left = doc.page.margins.left;
     const top = doc.y;
-    const hasLogo = fs.existsSync(logoPath);
+    // Only BAJOGO has its own logo on file; other companies get their name alone.
+    const tenant = currentTenant();
+    const hasLogo = (!tenant || tenant.slug === DEFAULT_SLUG) && fs.existsSync(logoPath);
+    const companyName = tenantName ?? '';
     if (hasLogo) doc.image(logoPath, left, top, { width: 44, height: 44 });
     const textLeft = hasLogo ? left + 56 : left;
     const textWidth = doc.page.width - doc.page.margins.right - textLeft;
     doc.font('Helvetica-Bold').fontSize(16).fillColor('#2C2B1C').text(title, textLeft, top + 4, { width: textWidth });
     doc.moveDown(0.2);
-    doc.font('Helvetica').fontSize(9).fillColor('#545233').text('BAJOGO ENTERPRISE', textLeft, doc.y, { width: textWidth });
+    doc.font('Helvetica').fontSize(9).fillColor('#545233').text(companyName, textLeft, doc.y, { width: textWidth });
     doc.x = left;
     doc.y = Math.max(doc.y, top + 44);
     doc.moveDown();
@@ -114,7 +121,8 @@ export async function sendReport(res: Response, format: 'xlsx' | 'pdf', filename
     res.send(body);
     return;
   }
-  const body = await pdfBuffer(title, tables);
+  const company = await queryOne<RowDataPacket>(pool, 'SELECT COALESCE(trading_name, legal_name) AS name FROM companies ORDER BY id LIMIT 1').catch(() => null);
+  const body = await pdfBuffer(title, tables, company?.name ? String(company.name) : undefined);
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}.pdf"`);
   res.send(body);

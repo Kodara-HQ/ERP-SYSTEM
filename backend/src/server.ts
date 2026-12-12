@@ -6,6 +6,6 @@ import { startGovernanceJobs } from './services/governanceJobs';
 const app = createApp();
 
 app.listen(env.port, env.host, () => {
-  logger.info(`BAJOGO ERP API listening on ${env.host}:${env.port}`);
+  logger.info(`${env.platform.name} API listening on ${env.host}:${env.port}`);
   if (!env.isTest) startGovernanceJobs();
 });

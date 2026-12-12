@@ -11,7 +11,8 @@
     "migrate": "tsx src/database/migrate.ts",
     "seed": "tsx src/database/seed.ts",
     "sms:test": "tsx src/scripts/smsTest.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "operator": "tsx src/scripts/createOperator.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

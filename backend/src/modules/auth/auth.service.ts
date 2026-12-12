@@ -10,6 +10,12 @@ import type { AuthContext } from '../../types/auth';
 import { HttpError } from '../../utils/httpError';
 import { hashPassword, verifyPassword } from '../../utils/password';
 import { hashRefreshToken, newRefreshToken, signAccessToken } from '../../utils/tokens';
+import { currentTenant, DEFAULT_SLUG } from '../../database/tenantContext';
+import { findTenant, trialDaysLeft } from '../platform/tenants.service';
+
+function workspaceSlug(): string {
+  return currentTenant()?.slug ?? DEFAULT_SLUG;
+}
 
 export const ACCESS_COOKIE = 'bajogo_access';
 export const REFRESH_COOKIE = 'bajogo_refresh';
@@ -42,7 +48,7 @@ export function clearAuthCookies(res: Response): void {
   res.clearCookie(REFRESH_COOKIE, { path: '/api/v1/auth' });
 }
 
-async function issueSession(input: {
+export async function issueSession(input: {
   userId: number;
   tokenVersion: number;
   ipAddress: string | null;
@@ -59,6 +65,7 @@ async function issueSession(input: {
     sub: input.userId,
     sid: result.insertId,
     tv: input.tokenVersion,
+    tn: workspaceSlug(),
   });
   return { accessToken, refreshToken: refresh.token };
 }
@@ -93,6 +100,21 @@ export async function publicProfile(auth: AuthContext) {
     roles: roleCodes(auth),
     permissions: permissionCodes(auth),
     workspaces: workspaceList(await workspaceGate(auth)),
+    company: await companyWorkspace(),
+  };
+}
+
+/** The company workspace the user is signed in to, for the header and the trial notice. */
+async function companyWorkspace() {
+  const tenant = await findTenant(workspaceSlug());
+  if (!tenant) return null;
+  return {
+    workspace: tenant.slug,
+    name: tenant.companyName,
+    plan: tenant.plan,
+    status: tenant.status,
+    trialDaysLeft: trialDaysLeft(tenant),
+    platformName: env.platform.name,
   };
 }
 
@@ -107,8 +129,9 @@ export async function login(input: {
     pool,
     `SELECT id, password_hash, status, failed_login_attempts, token_version,
             (locked_until IS NOT NULL AND locked_until > UTC_TIMESTAMP(3)) AS is_locked
-     FROM users WHERE username = ?`,
-    [username],
+     FROM users WHERE username = ? OR email = ?
+     ORDER BY (username = ?) DESC LIMIT 1`,
+    [username, username, username],
   );
 
   const recordAttempt = async (success: boolean) => {
@@ -218,6 +241,7 @@ export async function refresh(input: { refreshToken: string; ipAddress: string |
       sub: Number(session.user_id),
       sid: inserted.insertId,
       tv: Number(session.token_version),
+      tn: workspaceSlug(),
     });
     return { accessToken, refreshToken: refreshToken.token };
   });

@@ -120,17 +120,17 @@ const palette = { pine: '#545233', navy: '#3E3C28', olive: '#878571', khaki: '#D
 /** Status steps already used across the app, always shown with a legend and labels. */
 const status = { approved: '#0ca30c', waiting: '#fab219', rejected: '#d03b3b' };
 /** Icon tiles rotate through the brand palette so neighbouring cards read apart. */
-const tileTones = ['bg-pine text-cream', 'bg-khaki text-navy', 'bg-navy text-khaki', 'bg-cream text-pine ring-1 ring-khaki'];
+const tileTones = ['bg-blue-50 text-brand-blue', 'bg-violet-50 text-brand-violet', 'bg-green-50 text-green-600', 'bg-amber-50 text-amber-600'];
 
 const personas: Record<Persona, { title: string; tagline: string; banner: string; bannerNote: string }> = {
-  ceo: { title: 'CEO Dashboard', tagline: 'Strategic overview and final authority', banner: 'Leading BAJOGO forward', bannerNote: 'Every decision waiting on you, and how the company is moving, in one place.' },
+  ceo: { title: 'CEO Dashboard', tagline: 'Strategic overview and final authority', banner: 'Leading the company forward', bannerNote: 'Every decision waiting on you, and how the company is moving, in one place.' },
   finance: { title: 'Finance Dashboard', tagline: 'Financial control, business growth', banner: 'Stay on track', bannerNote: 'Keep payments, payables and receivables moving on time.' },
   hr: { title: 'HR Dashboard', tagline: 'Our people, our strength', banner: 'A motivated workforce drives our success', bannerNote: 'Happy employees, greater productivity.' },
-  operations: { title: 'Operations Dashboard', tagline: 'Efficient operations, higher output', banner: 'Healthy farms, bountiful harvests', bannerNote: 'Our operations today secure our tomorrow.' },
+  operations: { title: 'Operations Dashboard', tagline: 'Efficient operations, higher output', banner: 'Smooth operations, reliable delivery', bannerNote: 'Activities, tasks and issues across every site, in one view.' },
   legal: { title: 'Legal Dashboard', tagline: 'Compliance and risk management', banner: 'Legal compliance builds trust', bannerNote: 'Our commitment to doing things the right way.' },
   supply: { title: 'Supply Dashboard', tagline: 'Purchasing and stock under control', banner: 'The right stock at the right time', bannerNote: 'Requisitions, orders and stock levels at a glance.' },
   admin: { title: 'Administration Dashboard', tagline: 'Accounts, access and structure', banner: 'Secure access for every team', bannerNote: 'Keep accounts, roles and the organisation in order.' },
-  staff: { title: 'My Dashboard', tagline: 'Your work in one place', banner: 'Welcome to BAJOGO ERP', bannerNote: 'Growing today. Feeding tomorrow.' },
+  staff: { title: 'My Dashboard', tagline: 'Your work in one place', banner: 'Welcome to your workspace', bannerNote: 'Your tasks, requests and payslips in one place.' },
 };
 
 /** Cards each persona sees first; anything else they can see fills the remaining slots. */
@@ -328,7 +328,7 @@ export function DashboardPage() {
         action={
           <div className="flex rounded-full border border-line p-0.5 text-xs font-semibold" role="group" aria-label="Chart view">
             {(['requests', 'spending'] as const).map((view) => (
-              <button key={view} type="button" onClick={() => setTrendView(view)} aria-pressed={trendView === view} className={`rounded-full px-2.5 py-1 capitalize ${trendView === view ? 'bg-pine text-cream' : 'text-slate-500 hover:text-pine'}`}>{view}</button>
+              <button key={view} type="button" onClick={() => setTrendView(view)} aria-pressed={trendView === view} className={`rounded-full px-2.5 py-1 capitalize ${trendView === view ? 'bg-pine text-white' : 'text-slate-500 hover:text-pine'}`}>{view}</button>
             ))}
           </div>
         }
@@ -446,7 +446,7 @@ export function DashboardPage() {
             const target = notificationTarget(note);
             const row = (
               <>
-                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${note.isRead ? 'bg-canvas text-olive' : 'bg-pine text-cream'}`}><Bell size={15} /></span>
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${note.isRead ? 'bg-canvas text-olive' : 'bg-pine text-white'}`}><Bell size={15} /></span>
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate text-sm ${note.isRead ? 'text-slate-600' : 'font-semibold text-ink'}`}>{note.title}</span>
                   <span className="block text-xs text-slate-400">{timeAgo(note.createdAt)}</span>
@@ -572,16 +572,16 @@ export function DashboardPage() {
 
       <DepartmentRegistersPanel />
 
-      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-navy via-pine to-pine px-5 py-5 text-cream shadow-card sm:px-7">
-        <img src="/brand/bajogo-logo-panel.jpg" alt="" className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-[42%] object-cover opacity-50 [mask-image:linear-gradient(to_right,transparent,black_45%)] md:block" />
+      <div className="relative overflow-hidden rounded-2xl bg-brand-gradient px-5 py-5 text-white shadow-glow sm:px-7">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
         <div className="relative flex flex-wrap items-center gap-4">
-          <img src="/brand/bajogo-mark.png" alt="" className="h-12 w-12 rounded-full object-cover ring-2 ring-khaki/60" />
+          <img src="/brand/logo.svg" alt="" className="h-12 w-12 rounded-xl ring-2 ring-white/30" />
           <div className="min-w-0 flex-1">
             <div className="text-lg font-bold">{copy.banner}</div>
-            <div className="text-sm text-khaki">{copy.bannerNote}</div>
+            <div className="text-sm text-white/80">{copy.bannerNote}</div>
           </div>
           {canOpen('/reports') ? (
-            <Link to="/reports" className="relative inline-flex items-center gap-1.5 rounded-full bg-cream px-4 py-2 text-sm font-semibold text-navy hover:bg-khaki">
+            <Link to="/reports" className="relative inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-pine hover:bg-cream">
               Full reports <ArrowRight size={15} />
             </Link>
           ) : null}
@@ -661,11 +661,11 @@ function CeoDashboard({ data, money, trend, canOpen, inbox, inboxLoading, notes,
   const cards: Array<{ label: string; value: string; change: number | null; note: string; icon: LucideIcon; tone: string; to: string }> = [
     {
       label: 'Company revenue', value: moneyText(month?.income ?? 0), change: hasFinance ? percentChange(month?.income ?? 0, previous?.income) : null,
-      note: hasFinance ? 'This month, on last month' : 'No income posted yet', icon: TrendingUp, tone: 'bg-pine text-cream', to: '/reports',
+      note: hasFinance ? 'This month, on last month' : 'No income posted yet', icon: TrendingUp, tone: 'bg-blue-50 text-brand-blue', to: '/reports',
     },
     {
       label: 'Company profit', value: moneyText(profit), change: hasFinance ? percentChange(profit, previousProfit) : null,
-      note: hasFinance ? 'Income less expenses this month' : 'No postings yet', icon: Coins, tone: 'bg-khaki text-navy', to: '/reports',
+      note: hasFinance ? 'Income less expenses this month' : 'No postings yet', icon: Coins, tone: 'bg-violet-50 text-brand-violet', to: '/reports',
     },
     {
       label: 'Approved spending', value: moneyText(thisApproval?.approvedAmount ?? 0),
@@ -674,7 +674,7 @@ function CeoDashboard({ data, money, trend, canOpen, inbox, inboxLoading, notes,
     },
     {
       label: 'Total employees', value: full(employees), change: null,
-      note: data.hr ? `${data.hr.onLeaveToday} on leave today` : 'Active and on probation', icon: Users, tone: 'bg-navy text-khaki', to: canOpen('/employees') ? '/employees' : '/hr/reports',
+      note: data.hr ? `${data.hr.onLeaveToday} on leave today` : 'Active and on probation', icon: Users, tone: 'bg-green-50 text-green-600', to: canOpen('/employees') ? '/employees' : '/hr/reports',
     },
   ];
 
@@ -837,7 +837,7 @@ function CeoDashboard({ data, money, trend, canOpen, inbox, inboxLoading, notes,
             <div className="flex items-center justify-center gap-1 py-2">
               <Laurel />
               <div className="min-w-0 text-center">
-                <span className="mx-auto mb-2 grid h-14 w-14 place-items-center rounded-full bg-pine text-lg font-bold text-cream ring-4 ring-khaki">
+                <span className="mx-auto mb-2 grid h-14 w-14 place-items-center rounded-full bg-pine text-lg font-bold text-white ring-4 ring-khaki">
                   {top.department.split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase()}
                 </span>
                 <div className="truncate text-base font-bold text-ink">{top.department}</div>
@@ -876,7 +876,7 @@ function CeoDashboard({ data, money, trend, canOpen, inbox, inboxLoading, notes,
                 const target = notificationTarget(note);
                 const row = (
                   <>
-                    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-md ${['bg-pine text-cream', 'bg-[#fbe3e3] text-[#b02f2f]', 'bg-[#e3ecf9] text-[#2f5ea8]', 'bg-khaki text-navy'][index % 4]}`}><Bell size={13} /></span>
+                    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-md ${['bg-blue-50 text-brand-blue', 'bg-[#fbe3e3] text-[#b02f2f]', 'bg-[#e3ecf9] text-[#2f5ea8]', 'bg-violet-50 text-brand-violet'][index % 4]}`}><Bell size={13} /></span>
                     <span className="min-w-0 flex-1">
                       <span className={`block truncate text-sm ${note.isRead ? 'text-slate-600' : 'font-semibold text-ink'}`}>{note.title}</span>
                       <span className="block truncate text-xs text-slate-400">{note.body}</span>
@@ -939,7 +939,7 @@ function MyWorkStrip({ data, canOpen }: { data: Data; canOpen: (path: string) =>
         {can('attendance.self') ? (
           <div className="flex items-center gap-3">
             {note ? <span className="text-xs text-slate-500" role="status">{note}</span> : null}
-            <button type="button" onClick={() => checkIn.mutate()} disabled={checkIn.isPending} className="inline-flex items-center gap-1.5 rounded-full bg-pine px-4 py-2 text-sm font-semibold text-cream hover:bg-navy disabled:opacity-60">
+            <button type="button" onClick={() => checkIn.mutate()} disabled={checkIn.isPending} className="inline-flex items-center gap-1.5 rounded-full bg-pine px-4 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-60">
               <CalendarCheck size={15} /> Check in or out
             </button>
           </div>
@@ -998,16 +998,16 @@ function StatCards({ cards, canOpen }: { cards: StatCard[]; canOpen: (path: stri
 
 function Banner({ icon: Icon, title, note, action, canOpen }: { icon: LucideIcon; title: string; note: string; action?: { label: string; to: string }; canOpen: (path: string) => boolean }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-navy via-pine to-pine px-5 py-5 text-cream shadow-card sm:px-7">
-      <img src="/brand/bajogo-logo-panel.jpg" alt="" className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-[42%] object-cover opacity-50 [mask-image:linear-gradient(to_right,transparent,black_45%)] md:block" />
+    <div className="relative overflow-hidden rounded-2xl bg-brand-gradient px-5 py-5 text-white shadow-glow sm:px-7">
+      <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
       <div className="relative flex flex-wrap items-center gap-4">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-cream/15 text-cream ring-1 ring-cream/30"><Icon size={24} /></span>
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-cream/15 text-white ring-1 ring-cream/30"><Icon size={24} /></span>
         <div className="min-w-0 flex-1">
           <div className="text-lg font-bold">{title}</div>
-          <div className="text-sm text-khaki">{note}</div>
+          <div className="text-sm text-white/80">{note}</div>
         </div>
         {action && canOpen(action.to) ? (
-          <Link to={action.to} className="relative inline-flex items-center gap-1.5 rounded-full bg-cream px-4 py-2 text-sm font-semibold text-navy hover:bg-khaki">
+          <Link to={action.to} className="relative inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-pine hover:bg-cream">
             {action.label} <ArrowRight size={15} />
           </Link>
         ) : null}
@@ -1046,9 +1046,9 @@ function FinanceDashboard({ data, money, canOpen, greetingLine }: { data: Data; 
   const profit = month ? month.income - month.expense : 0;
 
   const cards: StatCard[] = [
-    { label: 'Total income', value: moneyText(month?.income ?? 0), change: percentChange(month?.income ?? 0, previous?.income), note: 'This month', icon: Coins, tone: 'bg-pine text-cream', to: '/finance/reports' },
+    { label: 'Total income', value: moneyText(month?.income ?? 0), change: percentChange(month?.income ?? 0, previous?.income), note: 'This month', icon: Coins, tone: 'bg-blue-50 text-brand-blue', to: '/finance/reports' },
     { label: 'Total expenses', value: moneyText(month?.expense ?? 0), change: percentChange(month?.expense ?? 0, previous?.expense), note: 'This month', icon: TrendingDown, tone: 'bg-[#fbe3e3] text-[#b02f2f]', to: '/finance/reports', upIsGood: false },
-    { label: 'Net profit', value: moneyText(profit), change: previous ? percentChange(profit, previous.income - previous.expense) : null, note: 'Income less expenses', icon: TrendingUp, tone: 'bg-khaki text-navy', to: '/finance/reports' },
+    { label: 'Net profit', value: moneyText(profit), change: previous ? percentChange(profit, previous.income - previous.expense) : null, note: 'Income less expenses', icon: TrendingUp, tone: 'bg-violet-50 text-brand-violet', to: '/finance/reports' },
     { label: 'Outstanding receivables', value: moneyText(detail?.receivables ?? 0), change: null, note: `${data.finance?.openReceivables ?? 0} open invoices`, icon: Wallet, tone: 'bg-[#e3ecf9] text-[#2f5ea8]', to: '/finance/reports' },
   ];
 
@@ -1149,12 +1149,12 @@ function OperationsDashboard({ data, canOpen, greetingLine }: { data: Data; canO
   const month = trend[trend.length - 1];
   const previous = trend[trend.length - 2];
   const cards: StatCard[] = [
-    { label: 'Activities today', value: full(detail?.activitiesToday ?? 0), change: null, note: 'Farm, loading, haulage and more', icon: Leaf, tone: 'bg-pine text-cream', to: '/operations' },
+    { label: 'Activities today', value: full(detail?.activitiesToday ?? 0), change: null, note: 'Farm, loading, haulage and more', icon: Leaf, tone: 'bg-blue-50 text-brand-blue', to: '/operations' },
     { label: 'Activities this month', value: full(month?.activities ?? 0), change: percentChange(month?.activities ?? 0, previous?.activities), note: 'on last month', icon: Wheat, tone: 'bg-[#f6e7c1] text-[#8a5a00]', to: '/operations' },
     { label: 'Open tasks', value: full(data.operations?.openTasks ?? 0), change: null, note: `${month?.tasksDone ?? 0} completed this month`, icon: Factory, tone: 'bg-[#e3ecf9] text-[#2f5ea8]', to: '/operations' },
     data.inventory
-      ? { label: 'Low stock items', value: full(data.inventory.belowReorder), change: null, note: 'At or below reorder level', icon: Warehouse, tone: 'bg-khaki text-navy', to: '/inventory' }
-      : { label: 'Open issues', value: full(data.operations?.openIssues ?? 0), change: null, note: `${data.operations?.escalatedIssues ?? 0} escalated`, icon: AlertTriangle, tone: 'bg-khaki text-navy', to: '/operations' },
+      ? { label: 'Low stock items', value: full(data.inventory.belowReorder), change: null, note: 'At or below reorder level', icon: Warehouse, tone: 'bg-violet-50 text-brand-violet', to: '/inventory' }
+      : { label: 'Open issues', value: full(data.operations?.openIssues ?? 0), change: null, note: `${data.operations?.escalatedIssues ?? 0} escalated`, icon: AlertTriangle, tone: 'bg-violet-50 text-brand-violet', to: '/operations' },
   ];
   const areas = (detail?.areas ?? []).filter((row) => row.total > 0)
     .map((row) => ({ label: row.area.charAt(0).toUpperCase() + row.area.slice(1), percent: Math.round((row.done / row.total) * 100), detail: `${row.done} of ${row.total} tasks done` }))
@@ -1229,14 +1229,14 @@ function HrDashboard({ data, canOpen, notes, greetingLine }: { data: Data; canOp
   const employees = data.employees?.active ?? data.headcount ?? 0;
   const headcount = [...(data.headcountByDepartment ?? [])].filter((row) => row.headcount > 0).sort((a, b) => b.headcount - a.headcount).slice(0, 6);
   const cards: StatCard[] = [
-    { label: 'Total employees', value: full(employees), change: null, note: data.employees ? `${data.employees.probation} on probation` : 'Active staff', icon: Users, tone: 'bg-pine text-cream', to: canOpen('/employees') ? '/employees' : '/hr/reports' },
+    { label: 'Total employees', value: full(employees), change: null, note: data.employees ? `${data.employees.probation} on probation` : 'Active staff', icon: Users, tone: 'bg-blue-50 text-brand-blue', to: canOpen('/employees') ? '/employees' : '/hr/reports' },
     { label: 'Present today', value: full(today?.present ?? 0), change: null, note: `${today?.absent ?? 0} marked absent`, icon: UserCheck, tone: 'bg-[#e3f3e3] text-[#0a7d0a]', to: '/hr/attendance' },
     { label: 'On leave today', value: full(data.hr?.onLeaveToday ?? 0), change: null, note: `${data.hr?.pendingLeave ?? 0} requests waiting`, icon: CalendarDays, tone: 'bg-[#f6e7c1] text-[#8a5a00]', to: '/hr' },
     { label: 'Departments', value: full(data.departments ?? (data.headcountByDepartment ?? []).length), change: null, note: data.positions != null ? `${data.positions} positions` : 'Active departments', icon: Network, tone: 'bg-[#ece4f7] text-[#6b46a8]', to: '/organisation/departments' },
     { label: 'Open vacancies', value: full(data.hr?.openVacancies ?? 0), change: null, note: 'Recruitment', icon: UserPlus, tone: 'bg-[#e3ecf9] text-[#2f5ea8]', to: '/hr/recruitment' },
     { label: 'Leave requests', value: full(data.hr?.pendingLeave ?? 0), change: null, note: 'Awaiting approval', icon: CalendarClock, tone: 'bg-[#fbe3e3] text-[#b02f2f]', to: '/hr' },
-    { label: 'Hired this year', value: full(detail?.hiredThisYear ?? 0), change: null, note: `Since 1 January ${new Date().getFullYear()}`, icon: Megaphone, tone: 'bg-khaki text-navy', to: '/hr/lifecycle' },
-    { label: 'Exited', value: full(data.employees?.exited ?? 0), change: null, note: 'All time', icon: Send, tone: 'bg-navy text-khaki', to: '/hr/lifecycle' },
+    { label: 'Hired this year', value: full(detail?.hiredThisYear ?? 0), change: null, note: `Since 1 January ${new Date().getFullYear()}`, icon: Megaphone, tone: 'bg-violet-50 text-brand-violet', to: '/hr/lifecycle' },
+    { label: 'Exited', value: full(data.employees?.exited ?? 0), change: null, note: 'All time', icon: Send, tone: 'bg-green-50 text-green-600', to: '/hr/lifecycle' },
   ];
 
   return (
@@ -1309,7 +1309,7 @@ function HrDashboard({ data, canOpen, notes, greetingLine }: { data: Data; canOp
         </article>
       </div>
 
-      <Banner icon={Megaphone} title="Welcome to BAJOGO ERP" note="Together we grow, together we prosper." action={{ label: 'View all staff', to: canOpen('/employees') ? '/employees' : '/hr/reports' }} canOpen={canOpen} />
+      <Banner icon={Megaphone} title="Welcome to your workspace" note="Announcements, tasks and requests for everyone in the company." action={{ label: 'View all staff', to: canOpen('/employees') ? '/employees' : '/hr/reports' }} canOpen={canOpen} />
     </section>
   );
 }

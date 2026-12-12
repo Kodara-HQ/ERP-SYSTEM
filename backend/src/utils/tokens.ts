@@ -6,6 +6,8 @@ export interface AccessTokenClaims {
   sub: number;
   sid: number;
   tv: number;
+  /** The company workspace the session belongs to. Tokens issued before the platform carry none: BAJOGO. */
+  tn?: string;
 }
 
 export function signAccessToken(claims: AccessTokenClaims): string {
@@ -14,7 +16,7 @@ export function signAccessToken(claims: AccessTokenClaims): string {
     issuer: 'bajogo-erp',
     audience: 'bajogo-erp-api',
   };
-  return jwt.sign({ sub: claims.sub, sid: claims.sid, tv: claims.tv }, env.jwt.accessSecret, options);
+  return jwt.sign({ sub: claims.sub, sid: claims.sid, tv: claims.tv, tn: claims.tn }, env.jwt.accessSecret, options);
 }
 
 export function verifyAccessToken(token: string): AccessTokenClaims {
@@ -29,6 +31,7 @@ export function verifyAccessToken(token: string): AccessTokenClaims {
     sub: Number(payload.sub),
     sid: Number(payload.sid),
     tv: Number(payload.tv),
+    tn: typeof payload.tn === 'string' ? payload.tn : undefined,
   };
 }
 

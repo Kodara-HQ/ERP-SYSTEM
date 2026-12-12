@@ -53,7 +53,7 @@ export function WebsiteAdminPage() {
     <section>
       <PageHeader title="Website management" description="Drafts stay off the public site until they are approved and published. Content is stored in the BAJOGO ERP database." />
       <div className="mb-4 flex flex-wrap gap-2">
-        {tabs.map((item) => <button key={item} type="button" className={`rounded-full px-3 py-1.5 text-sm font-semibold capitalize ${tab === item ? 'bg-pine text-cream' : 'bg-white'}`} onClick={() => setTab(item)}>{item}</button>)}
+        {tabs.map((item) => <button key={item} type="button" className={`rounded-full px-3 py-1.5 text-sm font-semibold capitalize ${tab === item ? 'bg-pine text-white' : 'bg-white'}`} onClick={() => setTab(item)}>{item}</button>)}
       </div>
       {tab === 'pages' ? <PagesTab /> : null}
       {tab === 'products' ? <ProductsTab /> : null}

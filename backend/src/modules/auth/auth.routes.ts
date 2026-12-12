@@ -5,6 +5,8 @@ import { requestMeta } from '../../services/auditService';
 import { HttpError } from '../../utils/httpError';
 import { REFRESH_COOKIE, changePassword, clearAuthCookies, login, logout, publicProfile, refresh, setAuthCookies } from './auth.service';
 import { changePasswordSchema, forgotPasswordSchema, loginSchema, resetPasswordSchema, resetTokenSchema } from './auth.schema';
+import { setWorkspaceCookie } from '../../middleware/tenant';
+import { currentTenant, DEFAULT_SLUG } from '../../database/tenantContext';
 import { checkResetToken, completePasswordReset, requestPasswordReset, resetMethod } from './passwordReset.service';
 
 export const authRouter = Router();
@@ -48,6 +50,7 @@ authRouter.post('/login', validate({ body: loginSchema }), async (req, res, next
       userAgent: meta.userAgent,
     });
     setAuthCookies(res, tokens.accessToken, tokens.refreshToken);
+    setWorkspaceCookie(res, currentTenant()?.slug ?? DEFAULT_SLUG);
     res.json({ data: { accessToken: tokens.accessToken, expiresIn: 15 * 60 } });
   } catch (error) {
     next(error);

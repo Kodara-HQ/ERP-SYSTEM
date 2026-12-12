@@ -94,7 +94,7 @@ export function ReportsPage() {
               key={range.label}
               type="button"
               onClick={() => { setFrom(range.from); setTo(range.to); }}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold ${from === range.from && to === range.to ? 'border-pine bg-pine text-cream' : 'border-line bg-white text-pine hover:bg-cream'}`}
+              className={`rounded-full border px-3 py-1 text-xs font-semibold ${from === range.from && to === range.to ? 'border-pine bg-pine text-white' : 'border-line bg-white text-pine hover:bg-cream'}`}
             >
               {range.label}
             </button>

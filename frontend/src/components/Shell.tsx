@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
-import { Bell, ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { Bell, ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Sparkles } from 'lucide-react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { SiteFooter } from './SiteFooter';
 import { useQuery } from '@tanstack/react-query';
@@ -150,27 +150,26 @@ export function Shell() {
   }
 
   const linkClass = (isActive: boolean) =>
-    `group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
-      isActive ? 'bg-cream font-semibold text-navy shadow-sm' : 'text-khaki hover:bg-white/10 hover:text-cream'
+    `group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors duration-200 ${
+      isActive ? 'bg-cream font-semibold text-pine' : 'text-slate-600 hover:bg-canvas hover:text-navy'
     } ${narrow ? 'lg:justify-center lg:px-0' : ''}`;
+  const company = user?.company ?? null;
+  const companyName = company?.name ?? 'Your company';
+  const platformName = company?.platformName ?? 'WorkLedger ERP';
 
   return (
     <div className="flex h-screen overflow-hidden bg-canvas text-ink">
-      {open ? <button className="fixed inset-0 z-30 bg-navy/50 lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)} type="button" /> : null}
+      {open ? <button className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-sm lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)} type="button" /> : null}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col bg-navy text-cream shadow-[4px_0_24px_rgba(28,27,18,0.18)] transition-[transform,width] lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-line bg-white text-ink transition-[transform,width] lg:static lg:translate-x-0 ${
           narrow ? 'lg:w-[84px]' : 'lg:w-72'
         } ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <Link to="/" onClick={() => setOpen(false)} className={`flex h-16 shrink-0 items-center gap-3 border-b border-white/10 px-5 ${narrow ? 'lg:justify-center lg:px-0' : ''}`}>
-          <img src="/brand/bajogo-mark.png" alt="" className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-khaki/40" />
-          <div className={`leading-tight ${narrow ? 'lg:hidden' : ''}`}>
-            <div className="text-lg font-bold tracking-wide text-cream">BAJOGO</div>
-            {selfService ? (
-              <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-khaki">ESS · Self service</div>
-            ) : (
-              <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-khaki">Enterprise ERP</div>
-            )}
+        <Link to="/" onClick={() => setOpen(false)} className={`flex h-16 shrink-0 items-center gap-3 px-5 ${narrow ? 'lg:justify-center lg:px-0' : ''}`}>
+          <img src="/brand/logo.svg" alt="" className="h-10 w-10 shrink-0 rounded-xl shadow-glow" />
+          <div className={`min-w-0 leading-tight ${narrow ? 'lg:hidden' : ''}`}>
+            <div className="truncate font-display text-[15px] font-semibold text-navy" title={companyName}>{companyName}</div>
+            <div className="truncate text-xs text-slate-500">{selfService ? 'Employee self service' : platformName}</div>
           </div>
         </Link>
         <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
@@ -189,15 +188,15 @@ export function Shell() {
             const showItems = narrow || !foldable || groupOpen(group);
             return (
               <div key={group} className="mb-3">
-                {narrow && index > 0 ? <div className="mx-3 mb-2 hidden border-t border-white/10 lg:block" /> : null}
+                {narrow && index > 0 ? <div className="mx-3 mb-2 hidden border-t border-line lg:block" /> : null}
                 <div className={narrow ? 'lg:hidden' : ''}>
                   {foldable ? (
                     <button type="button" onClick={() => toggleGroup(group)} aria-expanded={groupOpen(group)}
-                      className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-khaki/80 hover:bg-white/10 hover:text-cream">
+                      className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400 transition-colors hover:bg-canvas hover:text-slate-600">
                       <span>{group}</span>
                       <ChevronDown size={14} className={`transition-transform ${groupOpen(group) ? '' : '-rotate-90'}`} />
                     </button>
-                  ) : group !== 'Overview' ? <div className="px-3 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-khaki/70">{group}</div> : null}
+                  ) : group !== 'Overview' ? <div className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">{group}</div> : null}
                 </div>
                 {showItems ? (
                   <div className="space-y-0.5">
@@ -214,8 +213,17 @@ export function Shell() {
             );
           })}
         </nav>
+        {company?.status === 'trial' && !narrow ? (
+          <div className="mx-3 mb-3 rounded-2xl bg-brand-gradient p-4 text-white shadow-glow">
+            <div className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={16} /> Free trial</div>
+            <p className="mt-1 text-xs text-white/85">
+              {company.trialDaysLeft === 1 ? '1 day left' : `${company.trialDaysLeft ?? 0} days left`} on the {company.plan} plan.
+            </p>
+            <Link to="/billing" onClick={() => setOpen(false)} className="mt-3 inline-flex h-8 items-center rounded-lg bg-white px-3 text-xs font-semibold text-pine hover:bg-cream">Choose a plan</Link>
+          </div>
+        ) : null}
         <button
-          className={`flex shrink-0 items-center gap-3 border-t border-white/10 px-6 py-4 text-sm text-khaki hover:bg-white/10 hover:text-cream ${narrow ? 'lg:justify-center lg:px-0' : ''}`}
+          className={`flex shrink-0 cursor-pointer items-center gap-3 border-t border-line px-6 py-4 text-sm text-slate-500 transition-colors hover:bg-canvas hover:text-navy ${narrow ? 'lg:justify-center lg:px-0' : ''}`}
           onClick={() => signOut().then(() => navigate('/login'))}
           title="Sign out"
           type="button"
@@ -225,31 +233,31 @@ export function Shell() {
       </aside>
 
       <div className="flex h-screen min-w-0 flex-1 flex-col">
-        <header className="z-20 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-white/95 px-4 backdrop-blur sm:px-6">
-          <button className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-navy hover:bg-canvas lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu" type="button">
+        <header className="z-20 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-white/80 px-4 backdrop-blur-md sm:px-6">
+          <button className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl text-slate-600 hover:bg-canvas lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu" type="button">
             <Menu size={18} />
           </button>
-          <button className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg text-navy hover:bg-canvas lg:grid" onClick={toggleRail}
+          <button className="hidden h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl text-slate-600 hover:bg-canvas lg:grid" onClick={toggleRail}
             aria-label={rail ? 'Expand menu' : 'Collapse menu'} title={rail ? 'Expand menu' : 'Collapse menu'} type="button">
             {rail ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
           {selfService ? (
             <div className="min-w-0 leading-tight">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-olive">ESS</div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">ESS</div>
               <div className="truncate text-sm font-semibold text-navy">Employee Self Service Portal</div>
             </div>
           ) : (
             <div className="relative hidden w-full max-w-md md:block">
-              <Search className="pointer-events-none absolute left-3 top-2.5 text-slate-400" size={16} />
+              <Search className="pointer-events-none absolute left-3 top-3 text-slate-400" size={16} />
               <input
-                className="h-9 w-full rounded-lg border border-line bg-canvas pl-9 pr-3 text-sm outline-none focus:border-pine"
+                className="h-10 w-full rounded-xl border border-line bg-canvas pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-slate-400 focus:border-brand-blue focus:bg-white focus:ring-4 focus:ring-brand-blue/10"
                 placeholder="Search employees, departments, suppliers, stock, accounts"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 aria-label="Global search"
               />
               {query.trim().length >= 2 && search.data ? (
-                <div className="absolute mt-1 w-full rounded-lg border border-line bg-white p-2 shadow-lg">
+                <div className="absolute mt-1 w-full rounded-xl border border-line bg-white p-2 shadow-lift">
                   {Object.entries(search.data.data).flatMap(([type, rows]) => rows.map((row) => (
                     <button
                       key={`${type}-${row.id}`}
@@ -272,11 +280,11 @@ export function Shell() {
           )}
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <div className="relative">
-              <button className="relative grid h-9 w-9 place-items-center rounded-lg text-navy hover:bg-canvas" onClick={() => setNotesOpen((value) => !value)}
+              <button className="relative grid h-9 w-9 cursor-pointer place-items-center rounded-xl text-slate-600 hover:bg-canvas" onClick={() => setNotesOpen((value) => !value)}
                 aria-label={`Notifications, ${unread} unread`} title="Notifications" type="button">
                 <Bell size={18} />
                 {unread > 0 ? (
-                  <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#d03b3b] px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                  <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">
                     {Math.min(unread, 99)}
                   </span>
                 ) : null}
@@ -284,7 +292,7 @@ export function Shell() {
               {notesOpen ? (
                 <>
                   <button className="fixed inset-0 z-10 cursor-default" aria-label="Close notifications" onClick={() => setNotesOpen(false)} type="button" />
-                  <div className="fixed inset-x-3 top-[4.5rem] z-20 flex max-h-[70vh] flex-col rounded-2xl border border-line bg-white shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96">
+                  <div className="fixed inset-x-3 top-[4.5rem] z-20 flex max-h-[70vh] flex-col rounded-2xl border border-line bg-white shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 shadow-lift">
                     <div className="flex items-center justify-between border-b border-line px-4 py-3">
                       <span className="text-sm font-semibold text-navy">Notifications</span>
                       <span className="text-xs text-slate-500">{unread} unread</span>
@@ -294,7 +302,7 @@ export function Shell() {
                       {notes.data?.data.map((note) => (
                         <button
                           key={note.id}
-                          className={`flex w-full gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-canvas focus:bg-canvas focus:outline-none ${note.isRead ? '' : 'bg-cream/40'}`}
+                          className={`flex w-full gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-canvas focus:bg-canvas focus:outline-none ${note.isRead ? '' : 'bg-cream/70'}`}
                           onClick={() => openNotification(note)}
                           type="button"
                         >
@@ -311,8 +319,8 @@ export function Shell() {
                 </>
               ) : null}
             </div>
-            <Link className="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 hover:bg-canvas sm:ml-1" to="/settings" title="Your profile">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-pine text-xs font-bold text-cream ring-2 ring-khaki">
+            <Link className="flex items-center gap-2.5 rounded-xl py-1 pl-1 pr-2 hover:bg-canvas sm:ml-1" to="/settings" title="Your profile">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-gradient text-xs font-bold text-white">
                 {initials(displayName)}
               </span>
               <span className="hidden min-w-0 text-left leading-tight sm:block">
@@ -320,14 +328,14 @@ export function Shell() {
                 <span className="block max-w-[14rem] truncate text-xs text-slate-500">{selfService ? 'Employee' : user?.roles.join(', ')}</span>
               </span>
             </Link>
-            <button className="grid h-9 w-9 place-items-center rounded-lg text-navy hover:bg-canvas" title="Sign out" aria-label="Sign out"
+            <button className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl text-slate-600 hover:bg-canvas" title="Sign out" aria-label="Sign out"
               onClick={() => signOut().then(() => navigate('/login'))} type="button">
               <LogOut size={18} />
             </button>
           </div>
         </header>
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          <div className="flex-1 px-4 py-5 md:px-6 lg:px-8">
+          <div className="flex-1 px-4 py-6 md:px-6 lg:px-8">
             {allowed ? <Suspense fallback={<PageLoading />}><Outlet /></Suspense> : <Navigate to="/" replace />}
           </div>
           <SiteFooter />

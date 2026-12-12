@@ -1,8 +1,16 @@
 import { Suspense, lazy, useEffect, type ComponentType, type ReactNode } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Shell } from './components/Shell';
 import { useAuth } from './lib/auth';
 import { ForgotPasswordPage, LoginPage, PasswordPage, ResetPasswordPage } from './pages/AuthPages';
+import { PRODUCT_NAME } from './lib/product';
+
+const loadPublicSite = () => import('./pages/PublicSite');
+const LandingPage = lazyPage(loadPublicSite, 'LandingPage');
+const CompanySignupPage = lazyPage(loadPublicSite, 'RegisterPage');
+const WelcomePage = lazyPage(loadPublicSite, 'WelcomePage');
+const BillingPage = lazyPage(loadPublicSite, 'BillingPage');
+const OperatorPage = lazyPage(loadPublicSite, 'OperatorPage');
 
 /** A page loaded on demand, so opening the ERP only downloads the code for the page being shown. */
 function lazyPage<M>(load: () => Promise<M>, name: keyof M) {
@@ -109,15 +117,17 @@ export function prefetchPages(): void {
 
 function Guard({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth();
+  const location = useLocation();
   useEffect(() => {
     if (!user) return;
     const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500));
     idle(() => prefetchPages());
   }, [user]);
   if (!ready) {
-    return <div className="grid min-h-screen place-items-center text-sm text-slate-500">Loading BAJOGO ERP…</div>;
+    return <div className="grid min-h-screen place-items-center text-sm text-slate-500">Loading {PRODUCT_NAME}…</div>;
   }
-  if (!user) return <Navigate to="/login" replace />;
+  // Visitors who are not signed in see the product's home page at the root, and sign in for anything else.
+  if (!user) return location.pathname === '/' ? <LandingPage /> : <Navigate to="/login" replace />;
   if (user.mustChangePassword) return <Navigate to="/account/password" replace />;
   return children;
 }
@@ -127,6 +137,8 @@ export function App() {
     <Suspense fallback={null}>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<CompanySignupPage />} />
+      <Route path="/operator" element={<OperatorPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/account/password" element={<PasswordPage />} />
@@ -134,6 +146,8 @@ export function App() {
       <Route path="/terms" element={<TermsPage />} />
       <Route element={<Guard><Shell /></Guard>}>
         <Route path="/" element={<DashboardPage />} />
+        <Route path="/welcome" element={<WelcomePage />} />
+        <Route path="/billing" element={<BillingPage />} />
         <Route path="/company" element={<CompanyPage />} />
         <Route path="/company-overview" element={<CompanyOverviewPage />} />
         <Route path="/management" element={<ManagementPage />} />

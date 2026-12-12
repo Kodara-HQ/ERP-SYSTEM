@@ -20,13 +20,32 @@ import { hashPassword } from '../utils/password';
 import { logger } from '../utils/logger';
 import type { RowDataPacket } from './rows';
 
-export async function seedFoundation(): Promise<void> {
+export interface CompanySeed {
+  legalName: string;
+  /** Short code put in front of every reference number, such as BJG in BJG-EMP-00001. */
+  prefix: string;
+  currencyCode: string;
+  timezone: string;
+  /** Only BAJOGO runs its public website from the ERP. */
+  website: boolean;
+}
+
+export const BAJOGO_COMPANY: CompanySeed = {
+  legalName: 'BAJOGO ENTERPRISE',
+  prefix: 'BJG',
+  currencyCode: 'USD',
+  timezone: 'UTC',
+  website: true,
+};
+
+export async function seedFoundation(companySeed: CompanySeed = BAJOGO_COMPANY): Promise<void> {
   const company = await queryOne<RowDataPacket>(pool, 'SELECT id FROM companies ORDER BY id LIMIT 1');
   if (!company) {
     await execute(
       pool,
       `INSERT INTO companies (legal_name, trading_name, currency_code, timezone, fiscal_year_start_month, status)
-       VALUES ('BAJOGO ENTERPRISE', 'BAJOGO ENTERPRISE', 'USD', 'UTC', 1, 'active')`,
+       VALUES (?, ?, ?, ?, 1, 'active')`,
+      [companySeed.legalName, companySeed.legalName, companySeed.currencyCode, companySeed.timezone],
     );
   }
 
@@ -83,35 +102,36 @@ export async function seedFoundation(): Promise<void> {
     `INSERT INTO reference_sequences (sequence_key, next_value) VALUES ('employee', 1), ('org_change', 1)
      ON DUPLICATE KEY UPDATE sequence_key = sequence_key`,
   );
+  const prefix = companySeed.prefix.replace(/[^A-Z0-9]/g, '') || 'ERP';
   await execute(
     pool,
     `INSERT INTO system_settings (setting_key, setting_value) VALUES
-      ('employee_number_prefix', JSON_QUOTE('BJG-EMP')),
-      ('org_change_prefix', JSON_QUOTE('BJG-ORG')),
-      ('approval_request_prefix', JSON_QUOTE('BJG-APR')),
+      ('employee_number_prefix', JSON_QUOTE('${prefix}-EMP')),
+      ('org_change_prefix', JSON_QUOTE('${prefix}-ORG')),
+      ('approval_request_prefix', JSON_QUOTE('${prefix}-APR')),
       ('approval_reminder_days', '2'),
-      ('supplier_prefix', JSON_QUOTE('BJG-SUP')),
-      ('stock_movement_prefix', JSON_QUOTE('BJG-STK')),
-      ('purchase_requisition_prefix', JSON_QUOTE('BJG-PRQ')),
-      ('purchase_order_prefix', JSON_QUOTE('BJG-POR')),
-      ('goods_received_prefix', JSON_QUOTE('BJG-GRN')),
-      ('supplier_invoice_prefix', JSON_QUOTE('BJG-SIV')),
-      ('journal_prefix', JSON_QUOTE('BJG-JNL')),
-      ('payment_request_prefix', JSON_QUOTE('BJG-PAY')),
-      ('budget_prefix', JSON_QUOTE('BJG-BUD')),
-      ('customer_prefix', JSON_QUOTE('BJG-CUS')),
-      ('customer_invoice_prefix', JSON_QUOTE('BJG-CIV')),
-      ('payroll_run_prefix', JSON_QUOTE('BJG-PRL')),
-      ('salary_payment_prefix', JSON_QUOTE('BJG-SAL')),
-      ('legal_document_prefix', JSON_QUOTE('BJG-LEG')),
-      ('legal_risk_prefix', JSON_QUOTE('BJG-RSK')),
-      ('operational_activity_prefix', JSON_QUOTE('BJG-OPS')),
-      ('operational_task_prefix', JSON_QUOTE('BJG-TSK')),
-      ('operational_issue_prefix', JSON_QUOTE('BJG-ISS')),
-      ('departmental_review_prefix', JSON_QUOTE('BJG-REV')),
-      ('corrective_action_prefix', JSON_QUOTE('BJG-COR')),
-      ('management_meeting_prefix', JSON_QUOTE('BJG-MTG')),
-      ('department_report_prefix', JSON_QUOTE('BJG-RPT')),
+      ('supplier_prefix', JSON_QUOTE('${prefix}-SUP')),
+      ('stock_movement_prefix', JSON_QUOTE('${prefix}-STK')),
+      ('purchase_requisition_prefix', JSON_QUOTE('${prefix}-PRQ')),
+      ('purchase_order_prefix', JSON_QUOTE('${prefix}-POR')),
+      ('goods_received_prefix', JSON_QUOTE('${prefix}-GRN')),
+      ('supplier_invoice_prefix', JSON_QUOTE('${prefix}-SIV')),
+      ('journal_prefix', JSON_QUOTE('${prefix}-JNL')),
+      ('payment_request_prefix', JSON_QUOTE('${prefix}-PAY')),
+      ('budget_prefix', JSON_QUOTE('${prefix}-BUD')),
+      ('customer_prefix', JSON_QUOTE('${prefix}-CUS')),
+      ('customer_invoice_prefix', JSON_QUOTE('${prefix}-CIV')),
+      ('payroll_run_prefix', JSON_QUOTE('${prefix}-PRL')),
+      ('salary_payment_prefix', JSON_QUOTE('${prefix}-SAL')),
+      ('legal_document_prefix', JSON_QUOTE('${prefix}-LEG')),
+      ('legal_risk_prefix', JSON_QUOTE('${prefix}-RSK')),
+      ('operational_activity_prefix', JSON_QUOTE('${prefix}-OPS')),
+      ('operational_task_prefix', JSON_QUOTE('${prefix}-TSK')),
+      ('operational_issue_prefix', JSON_QUOTE('${prefix}-ISS')),
+      ('departmental_review_prefix', JSON_QUOTE('${prefix}-REV')),
+      ('corrective_action_prefix', JSON_QUOTE('${prefix}-COR')),
+      ('management_meeting_prefix', JSON_QUOTE('${prefix}-MTG')),
+      ('department_report_prefix', JSON_QUOTE('${prefix}-RPT')),
       ('executive_approval_threshold', '${DEFAULT_EXECUTIVE_THRESHOLD}'),
       ('approval_escalation_hours', '${DEFAULT_ESCALATION_HOURS}'),
       ('approval_escalation_role', JSON_QUOTE('CEO'))
@@ -158,7 +178,7 @@ export async function seedFoundation(): Promise<void> {
   await seedFarmStockCategories();
   await seedLeaveTypes();
   await seedLedger();
-  await seedWebsiteContent();
+  if (companySeed.website) await seedWebsiteContent();
 }
 
 export async function seedLeaveTypes(): Promise<void> {
@@ -333,7 +353,7 @@ export async function seedLedger(): Promise<void> {
   }
 }
 
-export async function seedOrganisation(): Promise<void> {
+export async function seedOrganisation(options: { website: boolean } = { website: true }): Promise<void> {
   const company = await queryOne<RowDataPacket>(pool, 'SELECT id FROM companies ORDER BY id LIMIT 1');
   if (!company) {
     throw new Error('Seed the company before the organisation.');
@@ -367,6 +387,7 @@ export async function seedOrganisation(): Promise<void> {
       continue;
     }
     for (const workspace of workspaces) {
+      if (workspace === 'website' && !options.website) continue;
       await execute(
         pool,
         `INSERT INTO department_workspaces (department_id, workspace_code)

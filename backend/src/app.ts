@@ -9,6 +9,8 @@ import { env } from './config/env';
 import { checkDatabase } from './database/pool';
 import { openApi } from './docs/openapi';
 import { errorHandler } from './middleware/errorHandler';
+import { resolveTenant } from './middleware/tenant';
+import { platformRouter } from './modules/platform/platform.routes';
 import { approvalsRouter } from './modules/approvals/approval.routes';
 import { authRouter } from './modules/auth/auth.routes';
 import { companyRouter } from './modules/company/company.routes';
@@ -45,6 +47,7 @@ export function createApp() {
   const documentJson = express.json({ limit: '8mb' });
   app.use((req, res, next) => (/\/(documents|import|media)\/?$/.test(req.path) || /\/applications\/?$/.test(req.path) ? documentJson : smallJson)(req, res, next));
   app.use(cookieParser());
+  app.use(resolveTenant);
 
   if (!env.isTest) {
     const authLimiter = rateLimit({
@@ -64,6 +67,15 @@ export function createApp() {
       message: { error: { message: 'Too many attempts. Try again later.', code: 'RATE_LIMITED' } },
     });
     app.use(['/api/v1/auth/forgot-password', '/api/v1/auth/reset-password'], resetLimiter);
+    // Registering a company creates a database schema, so it is limited hard.
+    app.use('/api/v1/platform/register', rateLimit({
+      windowMs: 60 * 60 * 1000,
+      max: 5,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { error: { message: 'Too many registrations from this address. Try again later.', code: 'RATE_LIMITED' } },
+    }));
+    app.use('/api/v1/platform/operator/login', authLimiter);
   }
 
   app.get('/api/v1/health', async (_req, res, next) => {
@@ -76,6 +88,7 @@ export function createApp() {
   });
 
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApi));
+  app.use('/api/v1/platform', platformRouter);
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/company', companyRouter);
   app.use('/api/v1/organisation', organisationRouter);

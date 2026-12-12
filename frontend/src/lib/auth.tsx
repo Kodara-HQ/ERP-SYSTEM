@@ -11,12 +11,33 @@ export interface SessionUser {
   roles: string[];
   permissions: string[];
   workspaces: string[];
+  company: CompanyWorkspace | null;
+}
+
+export interface CompanyWorkspace {
+  workspace: string;
+  name: string;
+  plan: string;
+  status: 'trial' | 'active' | 'suspended' | 'provisioning' | 'failed';
+  trialDaysLeft: number | null;
+  platformName: string;
+}
+
+const WORKSPACE_KEY = 'platform.workspace';
+
+/** The workspace code this browser last signed in to, to fill the sign-in form. */
+export function rememberedWorkspace(): string {
+  try { return window.localStorage.getItem(WORKSPACE_KEY) ?? ''; } catch { return ''; }
+}
+
+export function rememberWorkspace(slug: string): void {
+  try { window.localStorage.setItem(WORKSPACE_KEY, slug); } catch { /* storage may be unavailable */ }
 }
 
 interface AuthState {
   user: SessionUser | null;
   ready: boolean;
-  signIn: (username: string, password: string) => Promise<void>;
+  signIn: (workspace: string, username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
   can: (permission: string) => boolean;
@@ -64,11 +85,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthState>(() => ({
     user,
     ready,
-    async signIn(username: string, password: string) {
+    async signIn(workspace: string, username: string, password: string) {
       await api('/v1/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ workspace, username, password }),
       });
+      rememberWorkspace(workspace);
       await refreshUser();
     },
     async signOut() {

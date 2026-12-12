@@ -23,6 +23,23 @@ Phase 4 adds procurement and inventory on the same engine. A purchase requisitio
 
 Phase 5 adds the ledger. Journals are double-entry and stay posted: a correction is a reversing journal. Supplier invoices are posted as an expense and accounts payable, then a payment request uses the PAYMENT route (department manager, accounts verification, CEO). Accounts executes the payment after approval and the payable comes down. Customer invoices and receipts use accounts receivable. Budgets use the BUDGET route and the report compares the approved amount with the expense posted to that account and department. Petty cash and bank reconciliation are on the same books. Payroll calculation, farm, haulage, sales, legal casework, and marketing operations are later phases.
 
+## Multi-company SaaS
+
+The ERP is now a platform that companies register on. BAJOGO ENTERPRISE is the first company (workspace code `bajogo`).
+
+- **Separate data.** Each company has its own PostgreSQL schema with every ERP table. BAJOGO keeps the original tables in `public`; a new company gets `t_<workspace>`. The register of companies, platform operators and plans lives in the `platform` schema. The pool sets `search_path` to the current company's schema on every connection (`backend/src/database/tenantContext.ts`), so module code keeps its plain SQL and cannot reach another company's tables.
+- **Sign-in.** Staff enter their company's workspace code, then their email or username. Access tokens carry the workspace and are refused in any other workspace. Requests with no workspace go to BAJOGO, which also serves the public BAJOGO website.
+- **Registration.** `/register` creates the company, its schema, the standard departments, positions, roles and approval routes, and the owner's system-administrator account, then starts a free trial (`PLATFORM_TRIAL_DAYS`). If any step fails, the schema and the company row are removed.
+- **Migrations.** `npm run migrate` brings the platform schema and every company schema up to date.
+- **Background jobs** run once per active company.
+- **Platform operators** sign in at `/operator` to see companies, extend trials, change plans, and activate or suspend workspaces. Create one with:
+
+```powershell
+npm run operator -w backend -- --email you@example.com --name "Your Name"
+```
+
+Payment is not taken yet: the pricing page shows the plans and an operator switches a company to `active` by hand.
+
 ## Local setup
 
 Requirements: Node.js 22 or later, npm, and PostgreSQL 14 or later.

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'crypto';
 import type { RowDataPacket } from '../../database/rows';
 import { env } from '../../config/env';
 import { pool } from '../../database/pool';
+import { currentTenant, DEFAULT_SLUG } from '../../database/tenantContext';
 import { execute, query, queryOne, withTransaction, type Db } from '../../database/query';
 import { writeAudit } from '../../services/auditService';
 import { mailConfigured, sendMail } from '../../services/mail';
@@ -58,21 +59,22 @@ async function emailResetLink(user: RowDataPacket, meta: Meta): Promise<boolean>
     await writeAudit(db, { userId: Number(user.id), action: 'auth.password_reset_request', module: 'auth', entityType: 'user', entityId: user.id, newValue: { method: 'email' }, ...meta });
     return created.insertId;
   });
-  const link = `${env.erpPublicUrl}/reset-password?token=${encodeURIComponent(token)}`;
+  const workspace = currentTenant()?.slug ?? DEFAULT_SLUG;
+  const link = `${env.erpPublicUrl}/reset-password?workspace=${encodeURIComponent(workspace)}&token=${encodeURIComponent(token)}`;
   const sent = await sendMail({
     to: String(user.email),
-    subject: 'Reset your BAJOGO ERP password',
+    subject: `Reset your ${env.platform.name} password`,
     text: [
       `Hello ${user.username},`,
       '',
-      'Someone asked to reset the password for your BAJOGO ERP account. To choose a new password, open this link:',
+      `Someone asked to reset the password for your ${env.platform.name} account in the "${workspace}" workspace. To choose a new password, open this link:`,
       '',
       link,
       '',
       `The link works once and expires in ${LINK_MINUTES} minutes.`,
       'If you did not ask for this, ignore this email. Your password stays the same.',
       '',
-      'BAJOGO ERP',
+      env.platform.name,
     ].join('\n'),
   });
   if (!sent) await execute(pool, `UPDATE password_reset_requests SET status = 'cancelled' WHERE id = ?`, [id]);

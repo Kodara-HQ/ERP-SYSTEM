@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import { env } from '../../config/env';
 import { Readable } from 'stream';
 import ExcelJS from 'exceljs';
 import { ZodError } from 'zod';
@@ -266,7 +267,7 @@ export async function importTemplate(): Promise<Buffer> {
   const companyId = await requireCompanyId(pool);
   const reference = await lookups(pool, companyId);
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'BAJOGO ERP';
+  workbook.creator = env.platform.name;
   const sheet = workbook.addWorksheet('Employees');
   sheet.addRow(columns.map((item) => (item.required ? `${item.header}*` : item.header)));
   sheet.getRow(1).font = { bold: true };

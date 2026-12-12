@@ -2,6 +2,7 @@ import pg from 'pg';
 import { env } from '../config/env';
 import { logger } from '../utils/logger';
 import { translateSql } from './dialect';
+import { currentSchema, quoteSchema } from './tenantContext';
 import type { ResultSetHeader, RowDataPacket } from './rows';
 
 const { Pool, types } = pg;
@@ -61,10 +62,36 @@ export interface Db {
   release?: () => void;
 }
 
+/** The schema each pooled client last had its search_path set to. */
+const clientSchema = new WeakMap<pg.PoolClient, string>();
+
+/** Checks out a client whose search_path is the current company's schema, and only that schema. */
+async function connectForTenant(): Promise<pg.PoolClient> {
+  const schema = currentSchema();
+  const client = await raw.connect();
+  if (clientSchema.get(client) !== schema) {
+    try {
+      await client.query(`SET search_path TO ${quoteSchema(schema)}`);
+    } catch (error) {
+      client.release(error as Error);
+      throw error;
+    }
+    clientSchema.set(client, schema);
+  }
+  return client;
+}
+
 export const pool = {
-  query: (sql: string, params?: unknown[]) => run(raw, sql, params),
+  async query(sql: string, params?: unknown[]) {
+    const client = await connectForTenant();
+    try {
+      return await run(client, sql, params);
+    } finally {
+      client.release();
+    }
+  },
   async getConnection(): Promise<Required<Pick<Db, 'query' | 'beginTransaction' | 'commit' | 'rollback' | 'release'>>> {
-    const client = await raw.connect();
+    const client = await connectForTenant();
     return {
       query: (sql: string, params?: unknown[]) => run(client, sql, params),
       beginTransaction: async () => { await client.query('BEGIN'); },
@@ -74,6 +101,11 @@ export const pool = {
     };
   },
   end: () => raw.end(),
+};
+
+/** For platform tables, which are always schema-qualified (platform.*), so the company schema does not matter. */
+export const platformDb: Db = {
+  query: (sql: string, params?: unknown[]) => run(raw, sql, params),
 };
 
 export async function checkDatabase(): Promise<void> {

@@ -5,6 +5,7 @@ import { pool } from '../database/pool';
 import type { AuthContext, PermissionGrant, ScopeType, Sensitivity } from '../types/auth';
 import { HttpError } from '../utils/httpError';
 import { verifyAccessToken } from '../utils/tokens';
+import { currentTenant, DEFAULT_SLUG } from '../database/tenantContext';
 
 export const ACCESS_COOKIE = 'bajogo_access';
 
@@ -44,6 +45,10 @@ export async function authContextFromToken(token: string): Promise<AuthContext> 
     claims = verifyAccessToken(token);
   } catch {
     throw new HttpError(401, 'Your session has expired. Sign in again.', 'INVALID_TOKEN');
+  }
+  // A token only works in the company workspace it was issued for.
+  if ((claims.tn ?? DEFAULT_SLUG) !== (currentTenant()?.slug ?? DEFAULT_SLUG)) {
+    throw new HttpError(401, 'Your session belongs to another workspace. Sign in again.', 'WRONG_WORKSPACE');
   }
 
   const rows = await query<RowDataPacket[]>(

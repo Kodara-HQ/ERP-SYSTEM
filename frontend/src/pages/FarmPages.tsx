@@ -76,17 +76,17 @@ export function FarmOverviewPage() {
           <p className="text-xs text-slate-500">Period {dashboard.data.range.from} to {dashboard.data.range.to}. Counts without a period reflect today.</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5">
             <StatCard icon={MapIcon} label="Registered farms" value={n('totalFarms')} note={`${n('activeFarms')} active locations`} to="/farm/locations" />
-            <StatCard icon={LandPlot} label="Cultivated land" value={`${n('cultivatedAreaHa')} ha`} note={`of ${n('totalLandHa')} ha registered`} to="/farm/locations" tone="bg-khaki text-navy" />
+            <StatCard icon={LandPlot} label="Cultivated land" value={`${n('cultivatedAreaHa')} ha`} note={`of ${n('totalLandHa')} ha registered`} to="/farm/locations" tone="bg-violet-50 text-brand-violet" />
             <StatCard icon={Sprout} label="Active crop projects" value={n('activeCropProjects')} to="/farm/crops" tone="bg-[#e3f3e3] text-[#0a7d0a]" />
-            <StatCard icon={UserCheck} label="Farm supervisors" value={n('supervisors')} to="/farm/teams" tone="bg-navy text-khaki" />
+            <StatCard icon={UserCheck} label="Farm supervisors" value={n('supervisors')} to="/farm/teams" tone="bg-green-50 text-green-600" />
             <StatCard icon={Users} label="Assigned workers" value={n('workers')} to="/farm/teams" tone="bg-[#e3ecf9] text-[#2f5ea8]" />
             <StatCard icon={CalendarClock} label="Current activities" value={n('currentActivities')} note={`${n('overdueActivities')} overdue`} to="/farm/schedule" tone="bg-[#fdf1d6] text-[#8a5a00]" />
-            <StatCard icon={Wheat} label="Upcoming harvests" value={n('upcomingHarvests')} note="Next 30 days" to="/farm/harvests" tone="bg-khaki text-navy" />
+            <StatCard icon={Wheat} label="Upcoming harvests" value={n('upcomingHarvests')} note="Next 30 days" to="/farm/harvests" tone="bg-violet-50 text-brand-violet" />
             <StatCard icon={Package} label="Harvested (verified)" value={kg(c.harvestedKg)} note={`${n('unverifiedHarvests')} awaiting verification`} to="/farm/harvests" />
             <StatCard icon={Target} label="Target achievement" value={c.targetAchievement == null ? '—' : `${c.targetAchievement}%`} note={`${kg(c.actualKg)} of ${kg(c.targetKg)}`} to="/farm/targets" tone="bg-[#ece4f7] text-[#6b46a8]" />
             <StatCard icon={ClipboardList} label="Pending resource requests" value={n('pendingResourceRequests')} to="/farm/requests" tone="bg-[#fdf1d6] text-[#8a5a00]" />
             <StatCard icon={AlertTriangle} label="Outstanding incidents" value={n('openIncidents')} note={`${n('urgentIncidents')} high or critical`} to="/farm/incidents" tone="bg-[#fbe3e3] text-[#b02f2f]" />
-            <StatCard icon={Wrench} label="Equipment needing maintenance" value={n('equipmentMaintenance')} to="/farm/equipment?maintenance=1" tone="bg-navy text-khaki" />
+            <StatCard icon={Wrench} label="Equipment needing maintenance" value={n('equipmentMaintenance')} to="/farm/equipment?maintenance=1" tone="bg-green-50 text-green-600" />
             <StatCard icon={Truck} label="Produce in store" value={kg(c.produceInStore)} note="Available for dispatch" to="/farm/dispatch" tone="bg-[#e3f3e3] text-[#0a7d0a]" />
             <StatCard icon={Factory} label="Harvest losses" value={kg(c.harvestLossKg)} to="/farm/harvests" tone="bg-cream text-pine ring-1 ring-khaki" />
           </div>
@@ -222,9 +222,9 @@ export function FarmRecordPage() {
           <PageTitle title={f.name} description={`${f.code} · ${f.location}${f.region ? `, ${f.region}` : ''} · ${f.ownership}`} action={can('farm.manage') ? <Button variant="secondary" onClick={() => setEditing(true)}>Edit farm</Button> : null} />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <StatCard icon={LandPlot} label="Cultivated" value={`${f.cultivatedAreaHa} ha`} note={`of ${f.totalAreaHa} ha`} />
-            <StatCard icon={UserCheck} label="Supervisor" value={<span className="text-base">{f.supervisorName ?? '—'}</span>} tone="bg-navy text-khaki" />
+            <StatCard icon={UserCheck} label="Supervisor" value={<span className="text-base">{f.supervisorName ?? '—'}</span>} tone="bg-green-50 text-green-600" />
             <StatCard icon={Users} label="Workers" value={f.workerCount} tone="bg-[#e3ecf9] text-[#2f5ea8]" />
-            <StatCard icon={Package} label="Harvested" value={kg(f.harvestedKg)} tone="bg-khaki text-navy" />
+            <StatCard icon={Package} label="Harvested" value={kg(f.harvestedKg)} tone="bg-violet-50 text-brand-violet" />
             <StatCard icon={AlertTriangle} label="Open incidents" value={f.openIncidents} tone="bg-[#fbe3e3] text-[#b02f2f]" />
           </div>
           <div className="grid gap-4 lg:grid-cols-2">

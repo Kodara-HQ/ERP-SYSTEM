@@ -1,7 +1,7 @@
 export const openApi = {
   openapi: '3.0.3',
   info: {
-    title: 'BAJOGO ERP API',
+    title: 'WorkLedger ERP API',
     version: '0.1.0',
     description: 'BAJOGO ERP API. Phase 1 is company and access control. Phase 2 is the central approval engine. Phase 3 is human resources, Phase 4 is procurement and inventory, and Phase 5 is finance on that same engine. MySQL is the system of record.',
   },

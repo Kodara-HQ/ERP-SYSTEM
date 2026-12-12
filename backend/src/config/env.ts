@@ -98,6 +98,11 @@ export const env = {
     // Where new website enquiries are reported. Falls back to the email in Website settings.
     enquiryNotifyTo: optional('ENQUIRY_NOTIFY_EMAIL'),
   },
+  // The SaaS platform that companies register on. BAJOGO ENTERPRISE is one company on it.
+  platform: {
+    name: optional('PLATFORM_NAME', 'WorkLedger ERP'),
+    trialDays: Number(optional('PLATFORM_TRIAL_DAYS', '14')),
+  },
   bcryptRounds: Number(optional('BCRYPT_ROUNDS', nodeEnv === 'test' ? '4' : '12')),
   seed: {
     adminUsername: optional('SEED_ADMIN_USERNAME', 'sysadmin').toLowerCase(),

@@ -27,7 +27,8 @@ echo "Creating the website's tables..."
 
 echo "Copying website content from the ERP database (read only)..."
 # Read the ERP's database settings in a subshell, so they reach only the import and never the website's own settings.
-erp() { (set -a; . ./.env; printenv "$1"); }
+ERP_ENV="$(pwd)/.env"
+erp() { (set -a; . "$ERP_ENV"; printenv "$1"); }
 (cd website/server && ERP_DB_HOST="$(erp DB_HOST)" ERP_DB_PORT="$(erp DB_PORT)" ERP_DB_USER="$(erp DB_USER)" \
   ERP_DB_PASSWORD="$(erp DB_PASSWORD)" ERP_DB_NAME="$(erp DB_NAME)" node dist/scripts/importFromErp.js)
 

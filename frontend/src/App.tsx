@@ -10,6 +10,7 @@ const LandingPage = lazyPage(loadPublicSite, 'LandingPage');
 const CompanySignupPage = lazyPage(loadPublicSite, 'RegisterPage');
 const WelcomePage = lazyPage(loadPublicSite, 'WelcomePage');
 const BillingPage = lazyPage(loadPublicSite, 'BillingPage');
+const ModulesPage = lazyPage(loadPublicSite, 'ModulesPage');
 const OperatorPage = lazyPage(loadPublicSite, 'OperatorPage');
 
 /** A page loaded on demand, so opening the ERP only downloads the code for the page being shown. */
@@ -105,14 +106,10 @@ const loadSettingsPage = () => import('./pages/SettingsPage');
 const SettingsPage = lazyPage(loadSettingsPage, 'SettingsPage');
 const loadWorkflowsPage = () => import('./pages/WorkflowsPage');
 const WorkflowsPage = lazyPage(loadWorkflowsPage, 'WorkflowsPage');
-const loadWebsiteAdmin = () => import('./pages/WebsiteAdmin');
-const WebsiteAdminPage = lazyPage(loadWebsiteAdmin, 'WebsiteAdminPage');
-const WebsiteApplicationsPage = lazyPage(loadWebsiteAdmin, 'WebsiteApplicationsPage');
-const WebsiteEnquiriesPage = lazyPage(loadWebsiteAdmin, 'WebsiteEnquiriesPage');
 
 /** After the first page is on screen, fetch the other pages quietly so later clicks open at once. */
 export function prefetchPages(): void {
-  for (const load of [loadApprovalsPage, loadAuditPage, loadChangeRequestsPage, loadCompanyPage, loadDashboardPage, loadManagementPages, loadFarmPages, loadFarmPages2, loadEmployeesPage, loadHrPages, loadFinancePages, loadSupplyPages, loadOrganisationPages, loadRolesPage, loadUsersPage, loadLegalPages, loadLegalPage, loadOperationsPage, loadExecutivePage, loadReportsPage, loadPayrollPage, loadSelfServicePages, loadSettingsPage, loadWorkflowsPage, loadWebsiteAdmin]) load().catch(() => undefined);
+  for (const load of [loadApprovalsPage, loadAuditPage, loadChangeRequestsPage, loadCompanyPage, loadDashboardPage, loadManagementPages, loadFarmPages, loadFarmPages2, loadEmployeesPage, loadHrPages, loadFinancePages, loadSupplyPages, loadOrganisationPages, loadRolesPage, loadUsersPage, loadLegalPages, loadLegalPage, loadOperationsPage, loadExecutivePage, loadReportsPage, loadPayrollPage, loadSelfServicePages, loadSettingsPage, loadWorkflowsPage]) load().catch(() => undefined);
 }
 
 function Guard({ children }: { children: ReactNode }) {
@@ -148,6 +145,7 @@ export function App() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/welcome" element={<WelcomePage />} />
         <Route path="/billing" element={<BillingPage />} />
+        <Route path="/admin/modules" element={<ModulesPage />} />
         <Route path="/company" element={<CompanyPage />} />
         <Route path="/company-overview" element={<CompanyOverviewPage />} />
         <Route path="/management" element={<ManagementPage />} />
@@ -209,9 +207,6 @@ export function App() {
         <Route path="/admin/roles" element={<RolesPage />} />
         <Route path="/admin/audit" element={<AuditPage />} />
         <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/website" element={<WebsiteAdminPage />} />
-        <Route path="/website/enquiries" element={<WebsiteEnquiriesPage />} />
-        <Route path="/website/applications" element={<WebsiteApplicationsPage />} />
       </Route>
     </Routes>
     </Suspense>

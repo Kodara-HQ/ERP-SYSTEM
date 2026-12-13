@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '../lib/api';
-import { useAuth } from '../lib/auth';
-import { Button, controlClass, Empty, ErrorText, PageHeader } from '../components/ui';
+import { api, ApiError } from './api';
+import { Button, controlClass, Empty, ErrorText, PageHeader } from './ui';
 
 type Row = Record<string, unknown>;
 
@@ -28,7 +27,8 @@ async function uploadImage(file: File, altText: string) {
 }
 
 function Workflow({ kind, id, status }: { kind: string; id: number; status: string }) {
-  const { can } = useAuth();
+  // Every website admin may edit and publish.
+  const can = (permission: string) => Boolean(permission);
   const client = useQueryClient();
   const act = useMutation({
     mutationFn: (action: string) => api(`/v1/website/${kind}/${id}/transition`, { method: 'POST', body: JSON.stringify({ action }) }),
@@ -51,7 +51,7 @@ export function WebsiteAdminPage() {
   const tabs = ['pages', 'products', 'news', 'gallery', 'careers', 'highlights', 'settings'];
   return (
     <section>
-      <PageHeader title="Website management" description="Drafts stay off the public site until they are approved and published. Content is stored in the BAJOGO ERP database." />
+      <PageHeader title="Website management" description="Drafts stay off the public site until they are approved and published. Content is stored in the website's own database." />
       <div className="mb-4 flex flex-wrap gap-2">
         {tabs.map((item) => <button key={item} type="button" className={`rounded-full px-3 py-1.5 text-sm font-semibold capitalize ${tab === item ? 'bg-pine text-white' : 'bg-white'}`} onClick={() => setTab(item)}>{item}</button>)}
       </div>
@@ -298,6 +298,13 @@ function ItemsTab() {
   );
 }
 
+const settingLabels: Record<string, string> = {
+  legalName: 'Legal name', tradingName: 'Trading name', phone: 'Telephone (separate several with " / ")', email: 'Email',
+  addressLine: 'Address', city: 'City', country: 'Country', mapUrl: 'Map link (https)', facebookUrl: 'Facebook link',
+  twitterUrl: 'X (Twitter) link', linkedinUrl: 'LinkedIn link', instagramUrl: 'Instagram link', footerText: 'Footer text',
+  seoTitle: 'Search engine title', seoDescription: 'Search engine description',
+};
+
 function SettingsTab() {
   const settings = useQuery({ queryKey: ['website', 'settings'], queryFn: () => api<{ data: Row }>('/v1/website/settings') });
   const client = useQueryClient();
@@ -314,9 +321,9 @@ function SettingsTab() {
       const values = Object.fromEntries([...form.entries()].map(([key, value]) => [key, value === '' ? null : value]));
       save.mutate(values);
     }}>
-      <p className="text-sm text-slate-600">Blank fields fall back to the company profile. The public site currently shows {String(published.phone ?? 'no telephone')} and {String(published.email ?? 'no email')}.</p>
-      {['phone', 'email', 'addressLine', 'city', 'country', 'mapUrl', 'facebookUrl', 'twitterUrl', 'linkedinUrl', 'instagramUrl', 'footerText', 'seoTitle', 'seoDescription', 'staffLoginUrl'].map((field) => (
-        <label key={field} className="text-sm font-semibold">{field}
+      <p className="text-sm text-slate-600">The public site currently shows {String(published.phone ?? 'no telephone')} and {String(published.email ?? 'no email')}.</p>
+      {['legalName', 'tradingName', 'phone', 'email', 'addressLine', 'city', 'country', 'mapUrl', 'facebookUrl', 'twitterUrl', 'linkedinUrl', 'instagramUrl', 'footerText', 'seoTitle', 'seoDescription'].map((field) => (
+        <label key={field} className="text-sm font-semibold">{settingLabels[field] ?? field}
           <input name={field} className={controlClass} defaultValue={String(settings.data?.data[field] ?? '')} />
         </label>
       ))}
@@ -336,7 +343,7 @@ export function WebsiteEnquiriesPage() {
   });
   return (
     <section>
-      <PageHeader title="Customer enquiries" description="Messages sent from the public website. They are visible to staff with website enquiry permission." />
+      <PageHeader title="Customer enquiries" description="Messages sent from the contact forms on the public website." />
       <div className="grid gap-3">
         {rows.data?.data.length === 0 ? <Empty>No enquiries yet.</Empty> : null}
         {rows.data?.data.map((row) => (
@@ -367,7 +374,7 @@ export function WebsiteApplicationsPage() {
   });
   return (
     <section>
-      <PageHeader title="Website applications" description="Job applications from the public site. Only human resources can open this list." />
+      <PageHeader title="Website applications" description="Job applications sent through the careers page, with their CVs." />
       <div className="grid gap-3">
         {rows.data?.data.length === 0 ? <Empty>No applications yet.</Empty> : null}
         {rows.data?.data.map((row) => (

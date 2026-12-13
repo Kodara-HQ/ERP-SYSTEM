@@ -37,7 +37,7 @@ function tokenWorkspace(req: Request): string | undefined {
  * Picks the company for this request and runs the rest of it inside that
  * company's schema. Order: the workspace typed on the sign-in form, the
  * workspace in a valid access token, the remembered workspace cookie, then
- * BAJOGO (which also serves the public BAJOGO website).
+ * BAJOGO.
  */
 export async function resolveTenant(req: Request, _res: Response, next: NextFunction): Promise<void> {
   try {
@@ -46,14 +46,9 @@ export async function resolveTenant(req: Request, _res: Response, next: NextFunc
       next();
       return;
     }
-    let slug: string;
-    if (path.startsWith('/api/v1/public/website')) {
-      slug = DEFAULT_SLUG;
-    } else {
-      const typed = BODY_WORKSPACE_ROUTES.test(path) && typeof req.body?.workspace === 'string' ? req.body.workspace.trim().toLowerCase() : '';
-      const remembered = typeof req.cookies?.[WORKSPACE_COOKIE] === 'string' ? req.cookies[WORKSPACE_COOKIE] : '';
-      slug = typed || tokenWorkspace(req) || remembered || DEFAULT_SLUG;
-    }
+    const typed = BODY_WORKSPACE_ROUTES.test(path) && typeof req.body?.workspace === 'string' ? req.body.workspace.trim().toLowerCase() : '';
+    const remembered = typeof req.cookies?.[WORKSPACE_COOKIE] === 'string' ? req.cookies[WORKSPACE_COOKIE] : '';
+    const slug = typed || tokenWorkspace(req) || remembered || DEFAULT_SLUG;
     const tenant = await findTenant(slug);
     if (!tenant) throw new HttpError(404, 'No workspace uses that code. Check it and try again.', 'WORKSPACE_NOT_FOUND');
     const block = tenantBlock(tenant);

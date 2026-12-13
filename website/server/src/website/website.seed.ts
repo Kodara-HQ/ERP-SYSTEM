@@ -1,12 +1,12 @@
 import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { execute, queryOne } from '../../database/query';
-import { pool } from '../../database/pool';
-import type { RowDataPacket } from '../../database/rows';
+import { execute, queryOne } from '../database/query';
+import { pool } from '../database/pool';
+import type { RowDataPacket } from '../database/rows';
 import { blocks, gallery, imageAlt, items, launchArticle, products, type BlockText, type ItemText, type ProductText } from './website.content';
 
-const assetDir = path.resolve(__dirname, '../../../assets/website');
+const assetDir = path.resolve(__dirname, '../../assets');
 
 function poster(base: string, accent: string, motif: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
@@ -262,7 +262,7 @@ export async function seedWebsiteContent(): Promise<void> {
   const seoDescription = 'BAJOGO ENTERPRISE sources and supplies Ghanaian agricultural commodities, trades gold within its licence, and provides haulage and logistics.';
   const settings = await queryOne<RowDataPacket>(pool, 'SELECT id, updated_by FROM website_settings WHERE id = 1');
   if (!settings) {
-    await execute(pool, 'INSERT INTO website_settings (id, footer_text, seo_title, seo_description) VALUES (1, ?, ?, ?)', [footer, seoTitle, seoDescription]);
+    await execute(pool, 'INSERT INTO website_settings (id, legal_name, trading_name, footer_text, seo_title, seo_description) VALUES (1, ?, ?, ?, ?, ?)', ['BAJOGO ENTERPRISE', 'BAJOGO ENTERPRISE', footer, seoTitle, seoDescription]);
   } else if (settings.updated_by == null) {
     await execute(pool, 'UPDATE website_settings SET footer_text = ?, seo_title = ?, seo_description = ? WHERE id = 1', [footer, seoTitle, seoDescription]);
   }

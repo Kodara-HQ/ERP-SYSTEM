@@ -1,12 +1,11 @@
 import { Router } from 'express';
-import { imageVariant, pickWidth } from '../../services/imageVariants';
+import { imageVariant, pickWidth } from '../services/imageVariants';
 import rateLimit from 'express-rate-limit';
-import { env } from '../../config/env';
-import { asyncRoute } from '../../middleware/asyncHandler';
-import { requireAuth, requirePermission } from '../../middleware/authenticate';
-import { validate } from '../../middleware/validate';
-import { requireWorkspace } from '../../services/workspaces';
-import { requestMeta } from '../../services/auditService';
+import { env } from '../config/env';
+import { asyncRoute } from '../middleware/asyncHandler';
+import { ADMIN_PERMISSIONS, requireAdmin } from '../middleware/auth';
+import { validate } from '../middleware/validate';
+import { requestMeta } from '../services/auditService';
 import {
   applicationSchema,
   applicationStatusSchema,
@@ -80,18 +79,19 @@ import {
   type Actor,
   type ContentKind,
 } from './website.service';
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 
 function queryText(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
 
 function actor(req: Request): Actor {
-  return {
-    userId: req.auth!.userId,
-    permissions: [...new Set(req.auth!.grants.map((grant) => grant.permission))],
-    ...requestMeta(req),
-  };
+  return { userId: req.admin!.id, permissions: [...ADMIN_PERMISSIONS], ...requestMeta(req) };
+}
+
+/** Every signed-in website admin may do everything; the old ERP role checks are no longer needed. */
+function signedIn(_req: Request, _res: Response, next: NextFunction): void {
+  next();
 }
 
 function sendFile(res: { setHeader: (name: string, value: string) => void; send: (body: Buffer) => void }, file: { contentType: string; fileName: string; content: Buffer }, cache: string) {
@@ -203,12 +203,12 @@ websitePublicRouter.get('/robots.txt', asyncRoute(async (_req, res) => {
 }));
 
 export const websiteRouter = Router();
-websiteRouter.use(requireAuth);
+websiteRouter.use(requireAdmin);
 
-const editors = requirePermission('website.view');
-const writers = requirePermission('website.edit');
-const publishers = requirePermission('website.edit', 'website.publish');
-const marketing = requireWorkspace('website');
+const editors = signedIn;
+const writers = signedIn;
+const publishers = signedIn;
+const marketing = signedIn;
 
 websiteRouter.get('/overview', marketing, editors, asyncRoute(async (_req, res) => {
   res.json({ data: await websiteOverview() });
@@ -315,23 +315,23 @@ websiteRouter.put('/settings', marketing, writers, validate({ body: settingsSche
   res.json({ data: await updateSettings(req.body, actor(req)) });
 }));
 
-websiteRouter.get('/enquiries', marketing, requirePermission('website.enquiries'), asyncRoute(async (_req, res) => {
+websiteRouter.get('/enquiries', marketing, editors, asyncRoute(async (_req, res) => {
   res.json({ data: await listEnquiries() });
 }));
 
-websiteRouter.patch('/enquiries/:id', marketing, requirePermission('website.enquiries'), validate({ params: idParamSchema, body: enquiryStatusSchema }), asyncRoute(async (req, res) => {
+websiteRouter.patch('/enquiries/:id', marketing, editors, validate({ params: idParamSchema, body: enquiryStatusSchema }), asyncRoute(async (req, res) => {
   res.json({ data: await updateEnquiry(Number(req.params.id), req.body.status, actor(req)) });
 }));
 
-websiteRouter.get('/applications', requireWorkspace('hr'), requirePermission('hr.view'), asyncRoute(async (_req, res) => {
+websiteRouter.get('/applications', marketing, editors, asyncRoute(async (_req, res) => {
   res.json({ data: await listApplications() });
 }));
 
-websiteRouter.patch('/applications/:id', requireWorkspace('hr'), requirePermission('hr.manage'), validate({ params: idParamSchema, body: applicationStatusSchema }), asyncRoute(async (req, res) => {
+websiteRouter.patch('/applications/:id', marketing, writers, validate({ params: idParamSchema, body: applicationStatusSchema }), asyncRoute(async (req, res) => {
   res.json({ data: await updateApplication(Number(req.params.id), req.body.status, actor(req)) });
 }));
 
-websiteRouter.get('/applications/:id/cv', requireWorkspace('hr'), requirePermission('hr.view'), validate({ params: idParamSchema }), asyncRoute(async (req, res) => {
+websiteRouter.get('/applications/:id/cv', marketing, editors, validate({ params: idParamSchema }), asyncRoute(async (req, res) => {
   const file = await applicationCv(Number(req.params.id));
   res.setHeader('Content-Type', file.contentType);
   res.setHeader('X-Content-Type-Options', 'nosniff');

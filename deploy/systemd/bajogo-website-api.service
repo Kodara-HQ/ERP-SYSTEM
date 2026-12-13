@@ -1,0 +1,28 @@
+# BAJOGO ENTERPRISE website server (content, forms and the website admin). Independent of the ERP.
+# Copy to /etc/systemd/system/bajogo-website-api.service, then:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now bajogo-website-api
+# Settings are read from /var/www/bajogo-erp/website/server/.env.
+
+[Unit]
+Description=BAJOGO ENTERPRISE website server
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=serveradmin
+Group=serveradmin
+WorkingDirectory=/var/www/bajogo-erp/website/server
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node dist/server.js
+Restart=always
+RestartSec=5
+
+# Hardening: the service can read the code but write nothing on disk; its data is in PostgreSQL.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

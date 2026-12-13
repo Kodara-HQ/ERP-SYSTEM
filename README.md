@@ -28,7 +28,7 @@ Phase 5 adds the ledger. Journals are double-entry and stay posted: a correction
 The ERP is now a platform that companies register on. BAJOGO ENTERPRISE is the first company (workspace code `bajogo`).
 
 - **Separate data.** Each company has its own PostgreSQL schema with every ERP table. BAJOGO keeps the original tables in `public`; a new company gets `t_<workspace>`. The register of companies, platform operators and plans lives in the `platform` schema. The pool sets `search_path` to the current company's schema on every connection (`backend/src/database/tenantContext.ts`), so module code keeps its plain SQL and cannot reach another company's tables.
-- **Sign-in.** Staff enter their company's workspace code, then their email or username. Access tokens carry the workspace and are refused in any other workspace. Requests with no workspace go to BAJOGO, which also serves the public BAJOGO website.
+- **Sign-in.** Staff enter their company's workspace code, then their email or username. Access tokens carry the workspace and are refused in any other workspace. Requests with no workspace go to BAJOGO.
 - **Registration.** `/register` creates the company, its schema, the standard departments, positions, roles and approval routes, and the owner's system-administrator account, then starts a free trial (`PLATFORM_TRIAL_DAYS`). If any step fails, the schema and the company row are removed.
 - **Migrations.** `npm run migrate` brings the platform schema and every company schema up to date.
 - **Background jobs** run once per active company.
@@ -66,13 +66,27 @@ The API is `http://127.0.0.1:4000` by default. The web app is `http://127.0.0.1:
 
 No named employees are seeded. Register real people through HR.
 
+## The BAJOGO website (separate application)
+
+The BAJOGO ENTERPRISE website is not part of the ERP. It lives in `website/` (the pages) and `website/server/` (its own server, port 4200, and its own database `bajogo_website`), with its own admin at `/admin`. It shares no code, database or sign-in with the ERP, and neither links to the other.
+
+```powershell
+copy website\server\.env.example website\server\.env   # then set the local database values
+npm run migrate -w website/server
+npm run seed -w website/server                            # starting content, or: npm run import-erp -w website/server
+npm run admin -w website/server -- --email you@example.com --name "Your Name"
+npm run dev:site                                          # http://127.0.0.1:5174 and /admin
+```
+
+`npm run dev` starts the ERP and the website together; `npm run dev:erp` starts only the ERP. Deploying both is in [deploy/README.md](deploy/README.md).
+
 ## Tests
 
 ```powershell
 npm test
 ```
 
-Backend tests use the database `bajogo_erp_test` and require the local PostgreSQL cluster.
+Backend tests use the database `bajogo_erp_test` and the website server's tests use `bajogo_website_test`; both require the local PostgreSQL cluster.
 
 ## Security notes
 

@@ -62,6 +62,8 @@ async function migratePlatform(client: pg.Client): Promise<void> {
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  // The industry template a company chose at sign-up.
+  await client.query('ALTER TABLE platform.tenants ADD COLUMN IF NOT EXISTS industry VARCHAR(30) NULL');
   await client.query(`
     CREATE TABLE IF NOT EXISTS platform.operators (
       id BIGSERIAL PRIMARY KEY,
@@ -175,9 +177,6 @@ export async function migrate(): Promise<void> {
   } finally {
     await client.end();
   }
-  // The public BAJOGO website reads from BAJOGO's own schema.
-  const { seedWebsiteContent } = await import('../modules/website/website.seed');
-  await seedWebsiteContent();
 }
 
 if (require.main === module) {

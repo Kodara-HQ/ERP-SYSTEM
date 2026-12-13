@@ -3,6 +3,7 @@ import type { RowDataPacket } from '../database/rows';
 import { pool } from '../database/pool';
 import { query, scalar } from '../database/query';
 import { hasFinalBusinessAuthority, hasPermission, isTechnicalAdmin } from './access';
+import { closedWorkspaces, enabledModules } from './modules';
 import { recordVisibility, type RecordVisibility } from './visibility';
 import type { AuthContext } from '../types/auth';
 import { HttpError } from '../utils/httpError';
@@ -13,9 +14,16 @@ export interface WorkspaceGate {
   /** `all` follows the caller's permissions. `listed` is the department configuration. */
   mode: 'all' | 'listed';
   codes: string[];
+  /** Workspaces of modules the company has switched off. They stay closed whatever the mode. */
+  closed?: string[];
 }
 
 export async function workspaceGate(auth: AuthContext): Promise<WorkspaceGate> {
+  const [gate, enabled] = await Promise.all([departmentGate(auth), enabledModules()]);
+  return { ...gate, closed: closedWorkspaces(enabled) };
+}
+
+async function departmentGate(auth: AuthContext): Promise<WorkspaceGate> {
   if (hasFinalBusinessAuthority(auth)) {
     return { mode: 'all', codes: [] };
   }
@@ -62,9 +70,9 @@ export const roleHomeWorkspaces: Record<string, string[]> = {
   ACCOUNTS_OFFICER: ['finance', 'people'],
   ACCOUNTS_CLERK: ['finance'],
   LEGAL_AFFAIRS: ['legal', 'people'],
-  IT_MARKETING_MANAGER: ['it', 'marketing', 'people', 'website'],
+  IT_MARKETING_MANAGER: ['it', 'marketing', 'people'],
   IT_OFFICER: ['it'],
-  MARKETING_OFFICER: ['marketing', 'website'],
+  MARKETING_OFFICER: ['marketing'],
   PROCUREMENT_OFFICER: ['procurement'],
   PURCHASE_CLERK: ['procurement'],
   STOREKEEPER: ['inventory'],
@@ -94,11 +102,13 @@ export async function personnelVisibility(auth: AuthContext): Promise<RecordVisi
 }
 
 export function workspaceAllows(gate: WorkspaceGate, code: string): boolean {
+  if (gate.closed?.includes(code)) return false;
   return gate.mode === 'all' || gate.codes.includes(code);
 }
 
 export function workspaceList(gate: WorkspaceGate): string[] {
-  return gate.mode === 'all' ? ['*'] : gate.codes;
+  if (gate.mode === 'all') return ['*'];
+  return gate.codes.filter((code) => !gate.closed?.includes(code));
 }
 
 export function requireWorkspace(...codes: string[]) {

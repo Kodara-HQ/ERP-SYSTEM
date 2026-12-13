@@ -6,6 +6,7 @@ import { execute, queryOne, withTransaction } from '../../database/query';
 import { writeAudit, type AuditEntry } from '../../services/auditService';
 import { permissionCodes, roleCodes } from '../../services/access';
 import { workspaceGate, workspaceList } from '../../services/workspaces';
+import { enabledModules } from '../../services/modules';
 import type { AuthContext } from '../../types/auth';
 import { HttpError } from '../../utils/httpError';
 import { hashPassword, verifyPassword } from '../../utils/password';
@@ -100,6 +101,7 @@ export async function publicProfile(auth: AuthContext) {
     roles: roleCodes(auth),
     permissions: permissionCodes(auth),
     workspaces: workspaceList(await workspaceGate(auth)),
+    modules: await enabledModules(),
     company: await companyWorkspace(),
   };
 }

@@ -10,6 +10,7 @@ import { checkDatabase } from './database/pool';
 import { openApi } from './docs/openapi';
 import { errorHandler } from './middleware/errorHandler';
 import { resolveTenant } from './middleware/tenant';
+import { moduleGate } from './services/modules';
 import { platformRouter } from './modules/platform/platform.routes';
 import { approvalsRouter } from './modules/approvals/approval.routes';
 import { authRouter } from './modules/auth/auth.routes';
@@ -31,7 +32,6 @@ import { governanceRouter } from './modules/governance/governance.routes';
 import { managementRouter } from './modules/management/management.routes';
 import { registersRouter } from './modules/registers/registers.routes';
 import { farmRouter } from './modules/farm/farm.routes';
-import { websitePublicRouter, websiteRouter } from './modules/website/website.routes';
 
 export function createApp() {
   const app = express();
@@ -89,6 +89,8 @@ export function createApp() {
 
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApi));
   app.use('/api/v1/platform', platformRouter);
+  // A module the company has switched off answers 403 on every route.
+  app.use('/api/v1', moduleGate);
   app.use('/api/v1/auth', authRouter);
   app.use('/api/v1/company', companyRouter);
   app.use('/api/v1/organisation', organisationRouter);
@@ -114,8 +116,6 @@ export function createApp() {
   app.use('/api/v1/management', managementRouter);
   app.use('/api/v1/registers', registersRouter);
   app.use('/api/v1/farm', farmRouter);
-  app.use('/api/v1/public/website', websitePublicRouter);
-  app.use('/api/v1/website', websiteRouter);
 
   app.use(errorHandler);
   return app;

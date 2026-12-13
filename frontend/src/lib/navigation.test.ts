@@ -88,3 +88,26 @@ describe('navigation permissions', () => {
     expect(isSelfServiceOnly([])).toBe(false);
   });
 });
+
+describe('company modules', () => {
+  const ceo = ['dashboard.view', 'farm.view', 'payroll.view', 'finance.view', 'procurement.view', 'inventory.view', 'website.view', 'legal.view_confidential', 'operations.view', 'company.modules'];
+
+  it('hides the screens of modules the company switched off', () => {
+    const paths = visibleNavigation(ceo, ['*'], true, ['finance', 'procurement']).map((item) => item.to);
+    expect(paths).toContain('/finance');
+    expect(paths).toContain('/procurement');
+    expect(paths).toContain('/admin/modules');
+    expect(paths.some((path) => path.startsWith('/farm'))).toBe(false);
+    expect(paths).not.toContain('/haulage');
+    expect(paths).not.toContain('/payroll');
+    expect(paths).not.toContain('/my/payslips');
+    expect(paths).not.toContain('/website');
+    expect(paths).not.toContain('/inventory');
+  });
+
+  it('refuses a switched-off screen by address and keeps everything when modules are not given', () => {
+    expect(canOpenPath('/farm/harvests', ceo, ['*'], true, ['finance'])).toBe(false);
+    expect(canOpenPath('/finance', ceo, ['*'], true, ['finance'])).toBe(true);
+    expect(canOpenPath('/farm/harvests', ceo, ['*'], true)).toBe(true);
+  });
+});

@@ -11,6 +11,8 @@ export interface SessionUser {
   roles: string[];
   permissions: string[];
   workspaces: string[];
+  /** The company's switched-on optional modules. */
+  modules?: string[];
   company: CompanyWorkspace | null;
 }
 

@@ -1,5 +1,6 @@
 import {
   CreditCard,
+  Blocks,
   Building2,
   ClipboardList,
   GitBranch,
@@ -44,8 +45,6 @@ import {
   Inbox,
   Siren,
   Route,
-  Globe,
-  Mail,
   FileBarChart,
   Target,
   Gauge,
@@ -138,22 +137,46 @@ export const navigation: NavItem[] = [
   { group: 'Administration', label: 'User accounts', to: '/admin/users', icon: Shield, permission: 'users.view', workspace: 'administration' },
   { group: 'Administration', label: 'Roles', to: '/admin/roles', icon: ClipboardList, permission: 'roles.view', workspace: 'administration' },
   { group: 'Administration', label: 'Audit log', to: '/admin/audit', icon: ScrollText, permission: 'audit.view', workspace: 'administration' },
+  { group: 'Administration', label: 'Modules', to: '/admin/modules', icon: Blocks, permission: 'company.modules', workspace: 'administration' },
   { group: 'Administration', label: 'Plan and billing', to: '/billing', icon: CreditCard, permission: 'users.view', workspace: 'administration' },
-  { group: 'Website', label: 'Website management', to: '/website', icon: Globe, permission: 'website.view', workspace: 'website', end: true },
-  { group: 'Website', label: 'Customer enquiries', to: '/website/enquiries', icon: Mail, permission: 'website.enquiries', workspace: 'website' },
-  { group: 'HR', label: 'Website applications', to: '/website/applications', icon: UserPlus, permission: 'hr.view', workspace: 'hr' },
   { group: 'Settings', label: 'Profile', to: '/settings', icon: UserRound, permission: 'profile.view' },
 ];
+
+/** Screens that belong to an optional module. Everything else is always on. */
+const pathModules: Array<[string, string]> = [
+  ['/payroll', 'payroll'],
+  ['/my/payslips', 'payroll'],
+  ['/procurement', 'procurement'],
+  ['/inventory', 'inventory'],
+  ['/finance', 'finance'],
+  ['/legal', 'legal'],
+  ['/operations', 'operations'],
+  ['/haulage', 'farm'],
+  ['/farm', 'farm'],
+];
+
+export function moduleForPath(path: string): string | null {
+  const hit = pathModules.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`));
+  return hit ? hit[1] : null;
+}
+
+/** `modules` left out means every module is on (older sessions, and companies from before modules). */
+function moduleOpen(modules: string[] | undefined, path: string): boolean {
+  if (!modules) return true;
+  const code = moduleForPath(path);
+  return !code || modules.includes(code);
+}
 
 function workspaceOpen(workspaces: string[], workspace?: string): boolean {
   if (!workspace) return true;
   return workspaces.includes('*') || workspaces.includes(workspace);
 }
 
-export function visibleNavigation(permissions: string[], workspaces: string[] = ['*'], hasEmployee = false): NavItem[] {
+export function visibleNavigation(permissions: string[], workspaces: string[] = ['*'], hasEmployee = false, modules?: string[]): NavItem[] {
   const seen = new Set<string>();
   return navigation.filter((item) => {
     if (item.employeeOnly && !hasEmployee) return false;
+    if (!moduleOpen(modules, item.to)) return false;
     if (!permissions.includes(item.permission) || !workspaceOpen(workspaces, item.workspace) || seen.has(item.to + item.label)) {
       return false;
     }
@@ -177,12 +200,12 @@ export function isSelfServiceOnly(items: NavItem[]): boolean {
   return items.length > 0 && items.every((item) => personalGroups.has(item.group));
 }
 
-export function canOpenPath(path: string, permissions: string[], workspaces: string[], hasEmployee = false): boolean {
+export function canOpenPath(path: string, permissions: string[], workspaces: string[], hasEmployee = false, modules?: string[]): boolean {
   if (path === '/' || path === '/welcome' || path === '/privacy' || path === '/terms') return true;
   const matches = navigation.filter((item) => path === item.to || path.startsWith(`${item.to}/`));
   if (matches.length === 0) return false;
   const longest = Math.max(...matches.map((item) => item.to.length));
   const candidates = matches.filter((item) => item.to.length === longest);
-  const visible = visibleNavigation(permissions, workspaces, hasEmployee);
+  const visible = visibleNavigation(permissions, workspaces, hasEmployee, modules);
   return candidates.some((item) => visible.some((entry) => entry.to === item.to && entry.permission === item.permission));
 }

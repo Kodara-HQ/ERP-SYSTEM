@@ -4,7 +4,8 @@ import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight, BadgeCheck, BarChart3, Bell, Boxes, Building2, Check, CheckCircle2, Coins, FileCheck2, Landmark,
-  Loader2, Menu, PlayCircle, Scale, ShieldCheck, Sprout, Users, Wallet, X,
+  Globe, Loader2, Menu, PlayCircle, Scale, ShieldCheck, ShoppingCart, Sprout, Users, Wallet, Warehouse, Wrench, X,
+  type LucideIcon,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { rememberWorkspace, useAuth } from '../lib/auth';
@@ -21,10 +22,25 @@ export interface Plan {
   highlighted?: boolean;
 }
 
+export interface ModuleOption {
+  code: string;
+  name: string;
+  description: string;
+}
+
+export interface IndustryTemplate {
+  code: string;
+  name: string;
+  description: string;
+  modules: string[];
+}
+
 interface PlatformInfo {
   name: string;
   trialDays: number;
   plans: Plan[];
+  modules: ModuleOption[];
+  templates: IndustryTemplate[];
 }
 
 export function usePlatformInfo() {
@@ -505,6 +521,7 @@ interface RegisterValues {
   country: string;
   currencyCode: string;
   plan: Plan['code'];
+  template: string;
   ownerName: string;
   ownerEmail: string;
   ownerPhone: string;
@@ -534,7 +551,7 @@ export function RegisterPage() {
   const [workspaceTouched, setWorkspaceTouched] = useState(false);
   const initialPlan = (['starter', 'business', 'enterprise'] as const).find((code) => code === params.get('plan')) ?? 'business';
   const form = useForm<RegisterValues>({
-    defaultValues: { country: 'Ghana', currencyCode: 'GHS', plan: initialPlan, acceptTerms: false, workspace: '', companyName: '' },
+    defaultValues: { country: 'Ghana', currencyCode: 'GHS', plan: initialPlan, template: params.get('template') ?? 'services', acceptTerms: false, workspace: '', companyName: '' },
   });
   const companyName = form.watch('companyName');
   const workspace = form.watch('workspace');
@@ -562,6 +579,9 @@ export function RegisterPage() {
   });
 
   const plans = info.data?.plans ?? [];
+  const templates = info.data?.templates ?? [];
+  const moduleNames = new Map((info.data?.modules ?? []).map((item) => [item.code, item.name]));
+  const chosenTemplate = form.watch('template');
   const selectedPlan = useMemo(() => plans.find((plan) => plan.code === form.watch('plan')), [plans, form]);
 
   if (user) {
@@ -638,6 +658,29 @@ export function RegisterPage() {
               <input className={`${inputClass} uppercase`} maxLength={3} {...form.register('currencyCode', { required: true, pattern: /^[A-Za-z]{3}$/ })} />
             </Field>
           </div>
+        </fieldset>
+
+        <fieldset className="grid gap-3">
+          <legend className="mb-1 font-display text-sm font-semibold text-navy">What kind of business is it?</legend>
+          <p className="-mt-1 text-xs text-slate-500">We set up the departments, positions and modules that fit. You can switch modules on or off at any time.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {templates.map((template) => (
+              <label key={template.code} className={`relative flex cursor-pointer flex-col rounded-2xl border border-line bg-white p-4 transition-colors has-[:checked]:border-brand-blue has-[:checked]:bg-cream has-[:checked]:ring-4 has-[:checked]:ring-brand-blue/10 ${template.code === 'complete' ? 'sm:col-span-2' : ''}`}>
+                <input type="radio" value={template.code} className="sr-only" {...form.register('template', { required: true })} />
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-display text-sm font-semibold text-navy">{template.name}</span>
+                  {chosenTemplate === template.code ? <CheckCircle2 size={16} className="shrink-0 text-brand-blue" /> : null}
+                </span>
+                <span className="mt-1 text-xs text-slate-500">{template.description}</span>
+                <span className="mt-3 flex flex-wrap gap-1.5">
+                  {template.modules.map((code) => (
+                    <span key={code} className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-line">{moduleNames.get(code) ?? code}</span>
+                  ))}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-slate-500">Every company also gets people, leave, attendance, approvals, reports and administration.</p>
         </fieldset>
 
         <fieldset className="grid gap-3">
@@ -779,6 +822,99 @@ export function BillingPage() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Modules: what the company has switched on                           */
+/* ------------------------------------------------------------------ */
+
+interface CompanyModule extends ModuleOption {
+  enabled: boolean;
+}
+
+const moduleIcons: Record<string, LucideIcon> = {
+  payroll: Wallet, finance: Landmark, procurement: ShoppingCart, inventory: Warehouse,
+  operations: Wrench, farm: Sprout, legal: Scale, website: Globe,
+};
+
+export function ModulesPage() {
+  const { refreshUser } = useAuth();
+  const current = useQuery({
+    queryKey: ['company-modules'],
+    queryFn: () => api<{ data: CompanyModule[] }>('/v1/company/modules').then((response) => response.data),
+  });
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const modules = current.data ?? [];
+  const chosen = picked ?? new Set(modules.filter((item) => item.enabled).map((item) => item.code));
+  const changed = picked !== null && modules.some((item) => item.enabled !== chosen.has(item.code));
+
+  function toggle(code: string) {
+    const next = new Set(chosen);
+    if (next.has(code)) next.delete(code); else next.add(code);
+    setPicked(next);
+    setMessage(null);
+  }
+
+  async function save() {
+    setSaving(true);
+    setMessage(null);
+    try {
+      await api('/v1/company/modules', { method: 'PUT', body: JSON.stringify({ modules: [...chosen] }) });
+      await current.refetch();
+      setPicked(null);
+      await refreshUser();
+      setMessage({ tone: 'ok', text: 'Saved. The menu now shows the modules you switched on.' });
+    } catch (reason) {
+      setMessage({ tone: 'error', text: errorText(reason, 'The modules could not be saved.') });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="mb-6">
+        <h1 className="font-display text-2xl font-bold text-navy sm:text-[28px]">Modules</h1>
+        <p className="mt-1.5 text-sm text-slate-500">
+          Switch on the parts of the system your company uses. A module you switch off leaves the menu and dashboards for everyone,
+          and its records are kept, so switching it back on brings them back.
+        </p>
+      </div>
+      {current.isLoading ? <p className="text-sm text-slate-500">Loading modules…</p> : null}
+      {current.isError ? <ErrorText>{errorText(current.error, 'The modules could not be loaded.')}</ErrorText> : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {modules.map((item) => {
+          const Icon = moduleIcons[item.code] ?? Boxes;
+          const on = chosen.has(item.code);
+          return (
+            <button key={item.code} type="button" role="switch" aria-checked={on} onClick={() => toggle(item.code)}
+              className={`flex items-start gap-4 rounded-2xl border bg-white p-5 text-left shadow-card transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-blue/20 ${on ? 'border-brand-blue/50' : 'border-line'}`}>
+              <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${on ? 'bg-cream text-pine' : 'bg-canvas text-slate-400'}`}><Icon size={20} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-navy">{item.name}</span>
+                <span className="mt-0.5 block text-sm text-slate-500">{item.description}</span>
+              </span>
+              <span aria-hidden="true" className={`relative mt-1 inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${on ? 'bg-brand-blue' : 'bg-slate-300'}`}>
+                <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-4 text-xs text-slate-500">Always on: people and employees, organisation, leave, attendance, approvals, reports and administration.</p>
+      {message ? (
+        <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${message.tone === 'ok' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'}`}>{message.text}</p>
+      ) : null}
+      <div className="mt-6 flex gap-3">
+        <Button type="button" onClick={save} disabled={!changed || saving}>
+          {saving ? <><Loader2 size={16} className="animate-spin" /> Saving…</> : 'Save modules'}
+        </Button>
+        {changed ? <Button type="button" variant="secondary" onClick={() => { setPicked(null); setMessage(null); }}>Undo changes</Button> : null}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Platform operator console                                           */
 /* ------------------------------------------------------------------ */
 
@@ -790,6 +926,7 @@ interface TenantRow {
   ownerName: string | null;
   ownerEmail: string | null;
   plan: string;
+  industry: string | null;
   status: string;
   trialDaysLeft: number | null;
   users: number;
@@ -886,7 +1023,7 @@ function OperatorConsole({ name, onSignOut }: { name: string; onSignOut: () => v
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className="border-b border-line/60 last:border-0">
-                  <td className="px-4 py-3"><div className="font-semibold text-navy">{row.companyName}</div><div className="font-mono text-xs text-slate-500">{row.slug}</div></td>
+                  <td className="px-4 py-3"><div className="font-semibold text-navy">{row.companyName}</div><div className="font-mono text-xs text-slate-500">{row.slug}</div>{row.industry ? <div className="text-xs capitalize text-slate-500">{row.industry}</div> : null}</td>
                   <td className="px-4 py-3"><div>{row.ownerName ?? '—'}</div><div className="text-xs text-slate-500">{row.ownerEmail}</div></td>
                   <td className="px-4 py-3">
                     <select className="h-8 rounded-lg border border-line bg-white px-2 text-sm capitalize" value={row.plan} disabled={busy === row.id}

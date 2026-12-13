@@ -5,6 +5,7 @@ import { execute, query, queryOne } from '../../database/query';
 import { migrateTenantSchema } from '../../database/migrate';
 import { seedFoundation, seedOrganisation } from '../../database/seed';
 import { DEFAULT_SCHEMA, quoteSchema, runInTenant, type TenantContext } from '../../database/tenantContext';
+import { findTemplate, saveEnabledModules } from '../../services/modules';
 import { HttpError } from '../../utils/httpError';
 import { hashPassword } from '../../utils/password';
 import { logger } from '../../utils/logger';
@@ -22,6 +23,8 @@ export interface TenantRecord {
   ownerEmail: string | null;
   ownerPhone: string | null;
   plan: string;
+  /** Industry template chosen at sign-up. Null for BAJOGO and companies from before templates. */
+  industry: string | null;
   status: TenantStatus;
   trialEndsAt: string | null;
   createdAt: string;
@@ -73,6 +76,7 @@ function mapTenant(row: RowDataPacket): TenantRecord {
     ownerEmail: row.owner_email ?? null,
     ownerPhone: row.owner_phone ?? null,
     plan: String(row.plan),
+    industry: row.industry ? String(row.industry) : null,
     status: String(row.status) as TenantStatus,
     trialEndsAt: row.trial_ends_at ? String(row.trial_ends_at) : null,
     createdAt: String(row.created_at),
@@ -137,6 +141,8 @@ export interface RegistrationInput {
   currencyCode: string;
   timezone: string;
   plan: string;
+  /** Industry template: which modules, departments and positions the company starts with. */
+  template: string;
   ownerName: string;
   ownerEmail: string;
   ownerPhone?: string | null;
@@ -163,9 +169,9 @@ export async function registerCompany(input: RegistrationInput): Promise<{ tenan
   try {
     const inserted = await execute(
       platformDb,
-      `INSERT INTO platform.tenants (slug, schema_name, company_name, country, currency_code, owner_name, owner_email, owner_phone, plan, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'provisioning')`,
-      [slug, schema, input.companyName, input.country, input.currencyCode, input.ownerName, input.ownerEmail, input.ownerPhone ?? null, input.plan],
+      `INSERT INTO platform.tenants (slug, schema_name, company_name, country, currency_code, owner_name, owner_email, owner_phone, plan, industry, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'provisioning')`,
+      [slug, schema, input.companyName, input.country, input.currencyCode, input.ownerName, input.ownerEmail, input.ownerPhone ?? null, input.plan, input.template],
     );
     tenantId = inserted.insertId;
   } catch (error) {
@@ -186,7 +192,9 @@ export async function registerCompany(input: RegistrationInput): Promise<{ tenan
         timezone: input.timezone,
         website: false,
       });
-      await seedOrganisation({ website: false });
+      const template = findTemplate(input.template) ?? findTemplate('services')!;
+      await seedOrganisation({ website: false, departments: template.departments, farm: template.modules.includes('farm') });
+      await saveEnabledModules(pool, template.modules, null);
       return createOwner(input);
     });
     await execute(

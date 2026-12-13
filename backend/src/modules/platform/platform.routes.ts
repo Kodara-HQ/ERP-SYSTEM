@@ -9,6 +9,7 @@ import { runInTenant } from '../../database/tenantContext';
 import { validate } from '../../middleware/validate';
 import { setWorkspaceCookie } from '../../middleware/tenant';
 import { requestMeta, writeAudit } from '../../services/auditService';
+import { industryTemplates, moduleCatalog, TEMPLATE_CODES } from '../../services/modules';
 import { HttpError } from '../../utils/httpError';
 import { verifyPassword } from '../../utils/password';
 import { passwordSchema, workspaceSchema } from '../auth/auth.schema';
@@ -34,6 +35,7 @@ const registerSchema = z.object({
   currencyCode: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Use a three-letter currency code.'),
   timezone: z.string().trim().min(1).max(64).default('UTC'),
   plan: z.enum(['starter', 'business', 'enterprise']).default('business'),
+  template: z.enum(TEMPLATE_CODES).default('services'),
   ownerName: z.string().trim().min(2, 'Enter your name.').max(160),
   ownerEmail: z.string().trim().toLowerCase().email('Enter a valid work email.').max(180),
   ownerPhone: z.string().trim().max(40).optional().nullable(),
@@ -43,7 +45,8 @@ const registerSchema = z.object({
 
 /** Product name, trial length and plans for the marketing and registration pages. */
 platformRouter.get('/info', (_req, res) => {
-  res.json({ data: { name: env.platform.name, trialDays: env.platform.trialDays, plans } });
+  const modules = moduleCatalog.filter((item) => !item.bajogoOnly).map(({ code, name, description }) => ({ code, name, description }));
+  res.json({ data: { name: env.platform.name, trialDays: env.platform.trialDays, plans, modules, templates: industryTemplates.map(({ code, name, description, modules: codes }) => ({ code, name, description, modules: codes })) } });
 });
 
 platformRouter.get('/workspaces/:slug/available', async (req, res, next) => {
@@ -88,7 +91,7 @@ platformRouter.post('/register', validate({ body: registerSchema }), async (req,
         module: 'auth',
         entityType: 'user',
         entityId: ownerUserId,
-        newValue: { workspace: tenant.slug, plan: tenant.plan },
+        newValue: { workspace: tenant.slug, plan: tenant.plan, template: tenant.industry },
         ...meta,
       }).catch(() => undefined);
       return issueSession({ userId: ownerUserId, tokenVersion: 0, ipAddress: meta.ipAddress, userAgent: meta.userAgent });

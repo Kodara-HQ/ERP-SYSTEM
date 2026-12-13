@@ -10,6 +10,7 @@ import { approvalSummary } from '../approvals/approval.service';
 import { hasPermission } from '../../services/access';
 import { branchClause, departmentClause, recordVisibility, transactionClause } from '../../services/visibility';
 import { personnelVisibility, requireWorkspace, workspaceAllows, workspaceGate } from '../../services/workspaces';
+import { moduleEnabled } from '../../services/modules';
 import { HttpError } from '../../utils/httpError';
 
 const auditQuery = z.object({
@@ -498,7 +499,7 @@ dashboardRouter.get('/summary', asyncRoute(async (req, res) => {
     summary.financeTrend = await financeTrend(6);
     summary.financeDetail = await financeDetail();
   }
-  if (hasPermission(auth, 'payroll.view') || hasPermission(auth, 'payroll.manage') || hasPermission(auth, 'payroll.verify') || hasPermission(auth, 'payroll.pay')) {
+  if ((hasPermission(auth, 'payroll.view') || hasPermission(auth, 'payroll.manage') || hasPermission(auth, 'payroll.verify') || hasPermission(auth, 'payroll.pay')) && await moduleEnabled('payroll')) {
     summary.payroll = {
       withAccounts: await scalar(pool, `SELECT COUNT(*) FROM payroll_runs WHERE status IN ('submitted_to_accounts', 'under_accounts_review')`),
       withCeo: await scalar(pool, `SELECT COUNT(*) FROM payroll_runs WHERE status = 'submitted_for_ceo'`),

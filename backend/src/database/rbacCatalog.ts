@@ -23,6 +23,7 @@ export const permissionCatalog: PermissionSeed[] = [
   ['profile.view', 'profile', 'view', 'View your own sign-in profile', 'standard'],
   ['company.view', 'company', 'view', 'View company profile', 'standard'],
   ['company.edit', 'company', 'edit', 'Edit company profile', 'confidential'],
+  ['company.modules', 'company', 'configure', "Switch the company's modules on or off", 'technical'],
   ['branches.view', 'branches', 'view', 'View branches', 'standard'],
   ['branches.manage', 'branches', 'configure', 'Create and update branches', 'technical'],
   ['locations.view', 'locations', 'view', 'View locations', 'standard'],
@@ -134,6 +135,7 @@ export const roleCatalog: RoleSeed[] = [
       'profile.view',
       'company.view',
       'company.edit',
+      'company.modules',
       ...viewOrg,
       'organisation.request_change',
       'roles.view',
@@ -302,6 +304,7 @@ export const roleCatalog: RoleSeed[] = [
       'profile.view',
       'notifications.view',
       'company.view',
+      'company.modules',
       ...viewOrg,
       'branches.manage',
       'locations.manage',
@@ -378,9 +381,9 @@ export const departmentWorkspaces: Record<string, string[]> = {
   'OPS-PROCESS': ['operations', 'inventory', 'people'],
   FIN: ['finance', 'people'],
   LEG: ['legal', 'people'],
-  ITM: ['it', 'marketing', 'people', 'website'],
+  ITM: ['it', 'marketing', 'people'],
   'ITM-IT': ['it', 'people'],
-  'ITM-MKT': ['marketing', 'people', 'website'],
+  'ITM-MKT': ['marketing', 'people'],
 };
 
 export const initialDepartments: Array<{ code: string; name: string; parentCode: string | null }> = [

@@ -15,7 +15,7 @@ import {
 import { segregationCatalog } from '../services/governance';
 import { ensureAllManagerEmployees } from '../services/managerEmployees';
 import { departmentWorkspaces, initialDepartments, initialPositions, permissionCatalog, roleCatalog } from './rbacCatalog';
-import { seedWebsiteContent } from '../modules/website/website.seed';
+import { farmPositions } from '../services/modules';
 import { hashPassword } from '../utils/password';
 import { logger } from '../utils/logger';
 import type { RowDataPacket } from './rows';
@@ -178,7 +178,6 @@ export async function seedFoundation(companySeed: CompanySeed = BAJOGO_COMPANY):
   await seedFarmStockCategories();
   await seedLeaveTypes();
   await seedLedger();
-  if (companySeed.website) await seedWebsiteContent();
 }
 
 export async function seedLeaveTypes(): Promise<void> {
@@ -353,7 +352,15 @@ export async function seedLedger(): Promise<void> {
   }
 }
 
-export async function seedOrganisation(options: { website: boolean } = { website: true }): Promise<void> {
+export interface OrganisationSeed {
+  website: boolean;
+  /** Department codes to create. Every catalogue department when left out (BAJOGO). */
+  departments?: string[];
+  /** Farm positions (farm and harvest supervisors, tractor operators) come only with the farm module. */
+  farm?: boolean;
+}
+
+export async function seedOrganisation(options: OrganisationSeed = { website: true }): Promise<void> {
   const company = await queryOne<RowDataPacket>(pool, 'SELECT id FROM companies ORDER BY id LIMIT 1');
   if (!company) {
     throw new Error('Seed the company before the organisation.');
@@ -361,7 +368,9 @@ export async function seedOrganisation(options: { website: boolean } = { website
   const companyId = Number(company.id);
   const departmentIds = new Map<string, number>();
 
+  const wanted = options.departments ? new Set(options.departments) : null;
   for (const department of initialDepartments) {
+    if (wanted && !wanted.has(department.code)) continue;
     const parentId = department.parentCode ? departmentIds.get(department.parentCode) ?? null : null;
     const existing = await queryOne<RowDataPacket>(
       pool,
@@ -387,7 +396,7 @@ export async function seedOrganisation(options: { website: boolean } = { website
       continue;
     }
     for (const workspace of workspaces) {
-      if (workspace === 'website' && !options.website) continue;
+      if (workspace === 'website') continue;
       await execute(
         pool,
         `INSERT INTO department_workspaces (department_id, workspace_code)
@@ -400,6 +409,8 @@ export async function seedOrganisation(options: { website: boolean } = { website
 
   const positionIds = new Map<string, number>();
   for (const position of initialPositions) {
+    if (wanted && position.departmentCode && !departmentIds.has(position.departmentCode)) continue;
+    if (options.farm === false && farmPositions.has(position.code)) continue;
     const existing = await queryOne<RowDataPacket>(
       pool,
       'SELECT id FROM positions WHERE company_id = ? AND code = ?',

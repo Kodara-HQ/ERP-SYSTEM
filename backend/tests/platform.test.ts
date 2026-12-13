@@ -16,7 +16,7 @@ async function dropTestTenants() {
   clearTenantCache();
 }
 
-function register(workspace: string, companyName: string, email: string) {
+function register(workspace: string, companyName: string, email: string, template?: string) {
   return request(app).post('/api/v1/platform/register').set('X-BAJOGO-Client', 'web').send({
     companyName,
     workspace,
@@ -24,6 +24,7 @@ function register(workspace: string, companyName: string, email: string) {
     currencyCode: 'GHS',
     timezone: 'Africa/Accra',
     plan: 'business',
+    ...(template ? { template } : {}),
     ownerName: 'Owner Person',
     ownerEmail: email,
     password,
@@ -110,5 +111,57 @@ describe('companies registering on the platform', () => {
     expect(unknown.status).toBe(404);
     const lookup = await request(app).get('/api/v1/platform/workspaces/zz-acme');
     expect(lookup.body.data).toMatchObject({ companyName: 'Acme Trading Ltd', status: 'trial' });
+  });
+});
+
+describe('industry templates and modules', () => {
+  it('starts a company with its template and lets it switch modules on and off', async () => {
+    const created = await register('zz-shop', 'Shop Supplies', 'owner@shop.test', 'trading');
+    expect(created.status).toBe(201);
+    const token = await signIn('zz-shop', 'owner@shop.test');
+
+    const me = await request(app).get('/api/v1/auth/me').set(auth(token));
+    expect(me.body.data.modules).toEqual(['payroll', 'finance', 'procurement', 'inventory', 'operations']);
+
+    // Only the template's departments: stores and dispatch, but no haulage, processing or legal.
+    const departments = await request(app).get('/api/v1/organisation/departments').set(auth(token)).query({ pageSize: 100 });
+    expect(departments.status).toBe(200);
+    const codes = (departments.body.data as Array<{ code: string }>).map((item) => item.code);
+    expect(codes).toEqual(expect.arrayContaining(['EXEC', 'HR', 'FIN', 'OPS', 'OPS-PROC', 'OPS-STORES', 'OPS-LOAD']));
+    expect(codes).not.toContain('OPS-HAUL');
+    expect(codes).not.toContain('LEG');
+
+    // Farm is off, so its API refuses before any permission check.
+    const farm = await request(app).get('/api/v1/farm/trips').set(auth(token));
+    expect(farm.status).toBe(403);
+    expect(farm.body.error.code).toBe('MODULE_OFF');
+
+    // Switch farm on and payroll off.
+    const saved = await request(app).put('/api/v1/company/modules').set(auth(token)).set('X-BAJOGO-Client', 'web')
+      .send({ modules: ['finance', 'procurement', 'inventory', 'operations', 'farm'] });
+    expect(saved.status).toBe(200);
+    const enabled = (saved.body.data as Array<{ code: string; enabled: boolean }>).filter((item) => item.enabled).map((item) => item.code);
+    // An unknown module code is refused by validation, so only real modules are sent.
+    expect(enabled).toEqual(['finance', 'procurement', 'inventory', 'operations', 'farm']);
+
+    const farmAgain = await request(app).get('/api/v1/farm/trips').set(auth(token));
+    expect(farmAgain.body.error?.code).not.toBe('MODULE_OFF');
+    const payroll = await request(app).get('/api/v1/payroll/runs').set(auth(token));
+    expect(payroll.status).toBe(403);
+    expect(payroll.body.error.code).toBe('MODULE_OFF');
+
+    const after = await request(app).get('/api/v1/auth/me').set(auth(token));
+    expect(after.body.data.modules).toEqual(['finance', 'procurement', 'inventory', 'operations', 'farm']);
+
+    // The company list shows the template the company chose.
+    const row = (await platformDb.query(`SELECT industry FROM platform.tenants WHERE slug = 'zz-shop'`))[0] as Array<{ industry: string }>;
+    expect(row[0].industry).toBe('trading');
+  });
+
+  it('leaves BAJOGO with every module', async () => {
+    await createAccount('bajogo.modules', 'SYSTEM_ADMINISTRATOR');
+    const token = await login(app, 'bajogo.modules');
+    const me = await request(app).get('/api/v1/auth/me').set(auth(token));
+    expect(me.body.data.modules).toEqual(['payroll', 'finance', 'procurement', 'inventory', 'operations', 'farm', 'legal']);
   });
 });

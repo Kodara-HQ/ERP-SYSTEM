@@ -1219,7 +1219,7 @@ export function LegalPage({ pageKey }: { pageKey: string }) {
 
 
 export function NotFoundPage() {
-  useSeo('Page not found | BAJOGO ENTERPRISE');
+  useSeo('Page not found | BAJOGO ENTERPRISE', null, null, { noindex: true });
   return <div className="px-4 py-24 text-center"><h1 className="font-display text-5xl text-deep">Page not found</h1><Link to="/" className="mt-6 inline-block font-bold text-forest">Back to the homepage</Link></div>;
 }
 

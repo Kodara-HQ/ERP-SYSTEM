@@ -555,6 +555,7 @@ export async function publicVacancy(slug: string) {
     description: String(row.description),
     requirements: text(row.requirements),
     applicationsEnabled: flag(row.applications_enabled),
+    publishedAt: row.published_at ?? null,
     metaTitle: text(row.meta_title),
     metaDescription: text(row.meta_description),
   };
@@ -747,31 +748,45 @@ export async function staffMedia(id: number) {
 }
 
 export async function sitemapXml() {
-  const products = await query<RowDataPacket[]>(pool, `SELECT slug FROM website_products WHERE status = 'published' ORDER BY slug`);
-  const articles = await query<RowDataPacket[]>(pool, `SELECT slug FROM website_articles WHERE status = 'published' ORDER BY slug`);
-  const vacancies = await query<RowDataPacket[]>(pool, `SELECT slug FROM website_vacancies WHERE status = 'published' ORDER BY slug`);
-  const paths = [
-    '/',
-    '/about',
-    '/commodities',
-    '/gold-buying',
-    '/haulage',
-    '/news',
-    '/gallery',
-    '/careers',
-    '/contact',
-    '/privacy',
-    '/terms',
-    ...products.map((row) => `/commodities/${row.slug}`),
-    ...articles.map((row) => `/news/${row.slug}`),
-    ...vacancies.map((row) => `/careers/${row.slug}`),
+  const latest = (rows: RowDataPacket[]) => rows.reduce<Date | null>((max, row) => {
+    const value = row.updated_at ? new Date(row.updated_at) : null;
+    return value && !Number.isNaN(value.getTime()) && (!max || value > max) ? value : max;
+  }, null);
+  const products = await query<RowDataPacket[]>(pool, `SELECT slug, updated_at FROM website_products WHERE status = 'published' ORDER BY slug`);
+  const articles = await query<RowDataPacket[]>(pool, `SELECT slug, updated_at FROM website_articles WHERE status = 'published' ORDER BY slug`);
+  const vacancies = await query<RowDataPacket[]>(pool, `SELECT slug, updated_at FROM website_vacancies WHERE status = 'published' ORDER BY slug`);
+  const blocks = await query<RowDataPacket[]>(pool, `SELECT block_key, updated_at FROM website_blocks WHERE status = 'published'`);
+  const extras = await query<RowDataPacket[]>(
+    pool,
+    `SELECT updated_at FROM website_items WHERE status = 'published'
+     UNION ALL SELECT updated_at FROM website_gallery WHERE status = 'published'
+     UNION ALL SELECT updated_at FROM website_settings`,
+  );
+  const block = (...keys: string[]) => latest(blocks.filter((row) => keys.includes(String(row.block_key))));
+  const entries: Array<[string, Date | null]> = [
+    ['/', latest([...blocks, ...products, ...articles, ...extras])],
+    ['/about', block('about.profile')],
+    ['/commodities', latest([...blocks.filter((row) => row.block_key === 'commodities.page'), ...products])],
+    ['/gold-buying', block('gold.page')],
+    ['/haulage', block('haulage.page')],
+    ['/news', latest(articles)],
+    ['/gallery', block('gallery.page')],
+    ['/careers', latest([...blocks.filter((row) => row.block_key === 'careers.page'), ...vacancies])],
+    ['/contact', block('contact.page')],
+    ['/privacy', block('legal.privacy')],
+    ['/terms', block('legal.terms')],
+    ...products.map((row): [string, Date | null] => [`/commodities/${row.slug}`, latest([row])]),
+    ...articles.map((row): [string, Date | null] => [`/news/${row.slug}`, latest([row])]),
+    ...vacancies.map((row): [string, Date | null] => [`/careers/${row.slug}`, latest([row])]),
   ];
-  const body = paths.map((item) => `  <url><loc>${escapeXml(`${env.websitePublicUrl}${item}`)}</loc></url>`).join('\n');
+  const body = entries
+    .map(([item, changed]) => `  <url><loc>${escapeXml(`${env.websitePublicUrl}${item}`)}</loc>${changed ? `<lastmod>${changed.toISOString().slice(0, 10)}</lastmod>` : ''}</url>`)
+    .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
 }
 
 export function robotsTxt(): string {
-  return `User-agent: *\nAllow: /\nSitemap: ${env.websitePublicUrl}/sitemap.xml\n`;
+  return `User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ${env.websitePublicUrl}/sitemap.xml\n`;
 }
 
 export async function websiteOverview() {

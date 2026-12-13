@@ -2,9 +2,34 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { imageSrcSet, phoneNumbers, sizedImage, type Bootstrap, type Picture, type Settings } from './types';
 
-export function useSeo(title: string, description?: string | null, image?: string | null) {
+/**
+ * Keeps the page's head in step as visitors move around the site. The server sends each page's
+ * head already filled in (see the website server's website.pages.ts); this mirrors it after navigation.
+ */
+export function useSeo(title: string, description?: string | null, image?: string | null, options: { noindex?: boolean } = {}) {
+  const noindex = Boolean(options.noindex);
   useEffect(() => {
     document.title = title;
+    const pageUrl = `${window.location.origin}${window.location.pathname}`;
+    let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    let robots = document.head.querySelector('meta[name="robots"]');
+    if (noindex) {
+      canonical?.remove();
+      if (!robots) {
+        robots = document.createElement('meta');
+        robots.setAttribute('name', 'robots');
+        document.head.appendChild(robots);
+      }
+      robots.setAttribute('content', 'noindex');
+    } else {
+      robots?.remove();
+      if (!canonical) {
+        canonical = document.createElement('link');
+        canonical.rel = 'canonical';
+        document.head.appendChild(canonical);
+      }
+      canonical.href = pageUrl;
+    }
     const set = (name: string, content: string, property = false) => {
       const attr = property ? 'property' : 'name';
       let tag = document.head.querySelector(`meta[${attr}="${name}"]`);
@@ -20,10 +45,10 @@ export function useSeo(title: string, description?: string | null, image?: strin
       set('og:description', description, true);
     }
     set('og:title', title, true);
-    set('og:type', 'website', true);
-    set('og:url', window.location.href, true);
+    set('og:url', pageUrl, true);
     if (image) set('og:image', new URL(image, window.location.origin).href, true);
-  }, [title, description, image]);
+    set('twitter:card', image ? 'summary_large_image' : 'summary');
+  }, [title, description, image, noindex]);
 }
 
 export function Photo({ image, className = '', sizes = '(min-width: 1024px) 50vw, 100vw' }: { image: Picture | null; className?: string; sizes?: string }) {

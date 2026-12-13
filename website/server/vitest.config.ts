@@ -19,6 +19,8 @@ export default defineConfig({
       WEBSITE_PUBLIC_URL: 'https://site.example.test',
       ENQUIRY_NOTIFY_EMAIL: 'inbox@site.example.test',
       BCRYPT_ROUNDS: '4',
+      // A copy of the site's index.html, so page tests don't depend on a build.
+      WEBSITE_DIST_DIR: './tests/fixtures/site',
     },
   },
 });

@@ -1,12 +1,12 @@
 import { createHash } from 'crypto';
 import type { z } from 'zod';
-import { pool } from '../../database/pool';
-import type { RowDataPacket } from '../../database/rows';
-import { execute, query, queryOne, scalar, withTransaction } from '../../database/query';
-import { env } from '../../config/env';
-import { writeAudit } from '../../services/auditService';
-import { mailConfigured, sendMail } from '../../services/mail';
-import { HttpError, notFound } from '../../utils/httpError';
+import { pool } from '../database/pool';
+import type { RowDataPacket } from '../database/rows';
+import { execute, query, queryOne, scalar, withTransaction } from '../database/query';
+import { env } from '../config/env';
+import { writeAudit } from '../services/auditService';
+import { mailConfigured, sendMail } from '../services/mail';
+import { HttpError, notFound } from '../utils/httpError';
 import type {
   applicationSchema,
   articleWriteSchema,
@@ -261,16 +261,16 @@ async function requireImage(id: number): Promise<void> {
   if (!row || String(row.kind) !== 'image') throw new HttpError(422, 'Choose an image from the website library.', 'INVALID_MEDIA');
 }
 
-function mapSettings(settings: RowDataPacket, company: RowDataPacket | null) {
+function mapSettings(settings: RowDataPacket) {
   const mapUrl = text(settings.map_url);
   return {
-    legalName: text(company?.legal_name) ?? 'BAJOGO ENTERPRISE',
-    tradingName: text(company?.trading_name) ?? text(company?.legal_name) ?? 'BAJOGO ENTERPRISE',
-    phone: text(settings.phone) ?? text(company?.phone),
-    email: text(settings.email) ?? text(company?.email),
-    addressLine: text(settings.address_line) ?? text(company?.address_line),
-    city: text(settings.city) ?? text(company?.city),
-    country: text(settings.country) ?? text(company?.country),
+    legalName: text(settings.legal_name) ?? 'BAJOGO ENTERPRISE',
+    tradingName: text(settings.trading_name) ?? text(settings.legal_name) ?? 'BAJOGO ENTERPRISE',
+    phone: text(settings.phone),
+    email: text(settings.email),
+    addressLine: text(settings.address_line),
+    city: text(settings.city),
+    country: text(settings.country),
     mapUrl: mapUrl && /^https:\/\//i.test(mapUrl) ? mapUrl : null,
     facebookUrl: text(settings.facebook_url),
     twitterUrl: text(settings.twitter_url),
@@ -279,18 +279,13 @@ function mapSettings(settings: RowDataPacket, company: RowDataPacket | null) {
     footerText: text(settings.footer_text),
     seoTitle: text(settings.seo_title) ?? 'BAJOGO ENTERPRISE',
     seoDescription: text(settings.seo_description),
-    staffLoginUrl: text(settings.staff_login_url) ?? `${env.erpPublicUrl}/login`,
   };
 }
 
 async function loadSettings() {
   const settings = await queryOne<RowDataPacket>(pool, 'SELECT * FROM website_settings WHERE id = 1');
   if (!settings) throw notFound('Website settings');
-  const company = await queryOne<RowDataPacket>(
-    pool,
-    'SELECT legal_name, trading_name, phone, email, address_line, city, country FROM companies ORDER BY id LIMIT 1',
-  );
-  return mapSettings(settings, company);
+  return mapSettings(settings);
 }
 
 async function publishedItems(type: string, groupKey?: string) {
@@ -663,7 +658,7 @@ async function sendEnquiryEmails(id: number, input: EnquiryInput): Promise<boole
           '',
           input.message,
           '',
-          `Reply to this email to answer the customer, and mark the enquiry as handled in the ERP: ${env.erpPublicUrl}/website`,
+          `Reply to this email to answer the customer, and mark the enquiry as handled in the website admin: ${env.websitePublicUrl}/admin/enquiries`,
         ].filter((line) => line !== null).join('\n'),
       })
     : Promise.resolve(false);
@@ -698,7 +693,32 @@ export async function submitApplication(slug: string, input: ApplicationInput, m
     });
     return result.insertId;
   });
+  await sendApplicationNotice(created, input).catch(() => undefined);
   return { accepted: true, id: created };
+}
+
+/** Tells the company inbox about a new job application. The CV stays in the website admin. */
+async function sendApplicationNotice(id: number, input: ApplicationInput): Promise<void> {
+  if (!mailConfigured()) return;
+  const settings = await loadSettings().catch(() => null);
+  const notifyTo = env.mail.enquiryNotifyTo || settings?.email;
+  if (!notifyTo) return;
+  const vacancy = await queryOne<RowDataPacket>(pool, 'SELECT v.title FROM website_applications a JOIN website_vacancies v ON v.id = a.vacancy_id WHERE a.id = ?', [id]);
+  await sendMail({
+    to: notifyTo,
+    replyTo: input.email,
+    subject: `New job application: ${vacancy?.title ?? 'vacancy'} (${input.fullName})`,
+    text: [
+      `A new application was sent from the website for ${vacancy?.title ?? 'a vacancy'}.`,
+      '',
+      `Name: ${input.fullName}`,
+      `Email: ${input.email}`,
+      input.phone ? `Phone: ${input.phone}` : null,
+      input.cv ? 'A CV is attached in the website admin.' : 'No CV was attached.',
+      '',
+      `Read the application and download the CV in the website admin: ${env.websitePublicUrl}/admin/applications`,
+    ].filter((line) => line !== null).join('\n'),
+  });
 }
 
 export async function publicMedia(id: number) {
@@ -1165,6 +1185,8 @@ export async function getSettings() {
   const row = await queryOne<RowDataPacket>(pool, 'SELECT * FROM website_settings WHERE id = 1');
   if (!row) throw notFound('Website settings');
   return {
+    legalName: text(row.legal_name),
+    tradingName: text(row.trading_name),
     phone: text(row.phone),
     email: text(row.email),
     addressLine: text(row.address_line),
@@ -1178,7 +1200,6 @@ export async function getSettings() {
     footerText: text(row.footer_text),
     seoTitle: text(row.seo_title),
     seoDescription: text(row.seo_description),
-    staffLoginUrl: text(row.staff_login_url),
     published: await loadSettings(),
   };
 }
@@ -1189,10 +1210,10 @@ export async function updateSettings(input: SettingsInput, actor: Actor) {
     await execute(
       db,
       `UPDATE website_settings
-       SET phone = ?, email = ?, address_line = ?, city = ?, country = ?, map_url = ?, facebook_url = ?, twitter_url = ?,
-           linkedin_url = ?, instagram_url = ?, footer_text = ?, seo_title = ?, seo_description = ?, staff_login_url = ?, updated_by = ?
+       SET legal_name = ?, trading_name = ?, phone = ?, email = ?, address_line = ?, city = ?, country = ?, map_url = ?, facebook_url = ?, twitter_url = ?,
+           linkedin_url = ?, instagram_url = ?, footer_text = ?, seo_title = ?, seo_description = ?, updated_by = ?
        WHERE id = 1`,
-      [input.phone ?? null, input.email ?? null, input.addressLine ?? null, input.city ?? null, input.country ?? null, input.mapUrl ?? null, input.facebookUrl ?? null, input.twitterUrl ?? null, input.linkedinUrl ?? null, input.instagramUrl ?? null, input.footerText ?? null, input.seoTitle ?? null, input.seoDescription ?? null, input.staffLoginUrl ?? null, actor.userId],
+      [input.legalName ?? null, input.tradingName ?? null, input.phone ?? null, input.email ?? null, input.addressLine ?? null, input.city ?? null, input.country ?? null, input.mapUrl ?? null, input.facebookUrl ?? null, input.twitterUrl ?? null, input.linkedinUrl ?? null, input.instagramUrl ?? null, input.footerText ?? null, input.seoTitle ?? null, input.seoDescription ?? null, actor.userId],
     );
     await audit(db, actor, 'website.settings', 'website_settings', 1, { phone: input.phone ?? null, email: input.email ?? null, city: input.city ?? null });
   });

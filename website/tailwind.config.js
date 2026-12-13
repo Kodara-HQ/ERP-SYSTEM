@@ -10,6 +10,9 @@ export default {
         cream: '#F8F7F0',
         mist: '#F2F4F1',
         ink: '#102117',
+        // Used by the website admin.
+        pine: '#064B27',
+        line: '#DDE3DA',
       },
       fontFamily: {
         display: ['Fraunces', 'Georgia', 'serif'],

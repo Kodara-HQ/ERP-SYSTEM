@@ -2,19 +2,21 @@
   "name": "bajogo-erp",
   "version": "0.1.0",
   "private": true,
-  "description": "BAJOGO ENTERPRISE ERP",
+  "description": "WorkLedger ERP, and the separate BAJOGO ENTERPRISE website",
   "workspaces": [
     "backend",
     "frontend",
-    "website"
+    "website",
+    "website/server"
   ],
   "scripts": {
-    "dev": "concurrently -n api,web,site -c blue,green,yellow \"npm run dev -w backend\" \"npm run dev -w frontend\" \"npm run dev -w website\"",
-    "dev:site": "npm run dev -w website",
-    "migrate": "npm run migrate -w backend",
+    "dev": "concurrently -n api,web,site-api,site -c blue,green,magenta,yellow \"npm run dev -w backend\" \"npm run dev -w frontend\" \"npm run dev -w website/server\" \"npm run dev -w website\"",
+    "dev:erp": "concurrently -n api,web -c blue,green \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "dev:site": "concurrently -n site-api,site -c magenta,yellow \"npm run dev -w website/server\" \"npm run dev -w website\"",
+    "migrate": "npm run migrate -w backend && npm run migrate -w website/server",
     "seed": "npm run seed -w backend",
-    "test": "npm run test -w backend && npm run test -w frontend",
-    "build": "npm run build -w backend && npm run build -w frontend && npm run build -w website"
+    "test": "npm run test -w backend && npm run test -w frontend && npm run test -w website/server",
+    "build": "npm run build -w backend && npm run build -w frontend && npm run build -w website/server && npm run build -w website"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

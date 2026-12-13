@@ -33,6 +33,17 @@
         "website"
       ],
       "port": 5174
+    },
+    {
+      "name": "bajogo-site-api",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "website/server"
+      ],
+      "port": 4200
     }
   ]
 }

@@ -22,17 +22,18 @@ Nginx is the only thing that listens on the public IP (ports 80 and 443). It rea
 
 Replace `erp.example.com` with your subdomain and `4100` with a free port throughout.
 
-### The public website on the same server
+### The website is a separate application
 
-The company website (`website/`) runs on the same server and the same API process. It needs no extra service, port or database:
+The company website (`website/` and its server in `website/server/`) shares the server but nothing else: its own process, port, database, sign-in and domain. Neither links to the other.
 
 ```
- www.example.com ─┐   Nginx ─┬─ www.example.com → website/dist  + /api/v1/public → :4100
- example.com ─────┘          │    (example.com redirects to www)
- erp.example.com ────────────┴─ erp.example.com → frontend/dist + /api          → :4100
+ example.com ─────┐   Nginx ─┬─ example.com     → website/dist  + /api → website server :4200 → bajogo_website
+ www.example.com ─┘          │    (www redirects to the bare domain)
+ erp.example.com ────────────┴─ erp.example.com → frontend/dist + /api → ERP API :4100        → bajogo_erp
 ```
 
-The website's domain only reaches the public website routes (`/api/v1/public/…`). Staff sign-in and ERP data are served on the ERP subdomain alone. Website content is edited in the ERP under **Website management**.
+Website content, enquiries and job applications are managed in the website's own admin at `https://example.com/admin`.
+For the one-time move of the live BAJOGO server to this layout, see [Separating the website from the ERP](#separating-the-website-from-the-erp-live-server).
 
 ## 1. DNS
 
@@ -131,23 +132,17 @@ sudo certbot --nginx -d erp.example.com
 
 ### The website
 
+Set up its database, settings and service as in [Separating the website from the ERP](#separating-the-website-from-the-erp-live-server) (for a new site, run `npm run seed -w website/server` instead of the import), then:
+
 ```bash
 sudo cp /srv/bajogo-erp/deploy/nginx/bajogo-website.conf /etc/nginx/sites-available/bajogo-website
-sudo nano /etc/nginx/sites-available/bajogo-website  # set the domain (3 places) and port
+sudo nano /etc/nginx/sites-available/bajogo-website  # set the domain
 sudo ln -s /etc/nginx/sites-available/bajogo-website /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d example.com -d www.example.com
 ```
 
-Check it:
-
-```bash
-curl -s https://www.example.com/api/v1/public/website/bootstrap | head -c 200   # website content
-curl -s -o /dev/null -w "%{http_code}\n" https://www.example.com/api/v1/auth/me  # 404: staff API not exposed here
-curl -s https://www.example.com/robots.txt
-```
-
-Then sign in to the ERP, open **Website management → Settings**, and enter the company telephone, email, address and social links. They appear on the website straight away.
+Then sign in at `https://example.com/admin`, open **Settings**, and enter the company telephone, email, address and social links.
 
 ## 10. Firewall
 
@@ -193,3 +188,37 @@ sudo -u bajogo bash /srv/bajogo-erp/deploy/update.sh
 ```
 
 It pulls, builds, backs up the database, migrates, and restarts the API. The rebuilt ERP and website files are served by Nginx at once; no Nginx reload is needed.
+
+## Separating the website from the ERP (live server)
+
+A one-time move on the live server (`/var/www/bajogo-erp`): the BAJOGO website keeps **bajogoenterprise.com** with its own server and database, and the ERP moves to its own domain. Do the steps in order; the website stays up throughout, and the ERP is unreachable only between step 6 and staff using the new address.
+
+1. **Get the ERP's domain** and point its DNS (an A record) at the server. On Cloudflare, leave it as "DNS only" until step 6 has issued its certificate.
+2. **Update the code and build everything** (as the app user):
+   ```bash
+   cd /var/www/bajogo-erp && git pull --ff-only && npm ci && npm run build
+   ```
+3. **Create the website's database and role** (choose a new strong password):
+   ```bash
+   sudo -u postgres psql -v pw='the-new-password' -f deploy/postgres-setup-website.sql
+   ```
+4. **Fill in the website's settings**: copy `website/server/.env.example` to `website/server/.env` and set `DB_PASSWORD` (from step 3), `JWT_SECRET` (`openssl rand -base64 48`), `DB_PORT` (the same port as in the ERP's `.env`), and the SMTP lines and `ENQUIRY_NOTIFY_EMAIL` (the same mail account as the ERP works).
+5. **Set up the website server and start it**:
+   ```bash
+   bash deploy/website-setup.sh you@example.com "Your Name"     # tables, content copied from the ERP, your admin login
+   sudo cp deploy/systemd/bajogo-website-api.service /etc/systemd/system/
+   sudo systemctl daemon-reload && sudo systemctl enable --now bajogo-website-api
+   curl -s http://127.0.0.1:4200/api/v1/health                   # {"status":"ok"}
+   ```
+   The script prints a temporary admin password once; change it after signing in (Account).
+6. **Point the ERP at its new domain, then switch Nginx.** In the ERP's `.env`, set `CLIENT_ORIGIN` and `ERP_PUBLIC_URL` to `https://the-erp-domain`, then:
+   ```bash
+   sudo systemctl restart bajogo-erp-api
+   sudo bash deploy/apply-nginx.sh the-erp-domain
+   ```
+   The script requests the ERP domain's certificate if needed, backs up the current Nginx files, and puts them back if the check fails.
+7. **Check**: `https://bajogoenterprise.com` shows the website, `https://bajogoenterprise.com/admin` signs you in to the website admin, the contact form arrives in **Enquiries**, and the ERP signs in at its new domain. Tell staff the new ERP address.
+
+The ERP's old website tables stay in its database untouched. Once the new website has run well for a few weeks they can be dropped.
+
+Afterwards, `bash deploy/update.sh` updates both: it backs up both databases, migrates both, and restarts both services.

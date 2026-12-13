@@ -106,6 +106,8 @@ export const vacancyWriteSchema = z.object({
 const httpsUrl = z.string().trim().max(255).nullable().optional().refine((value) => !value || /^https:\/\/[^\s]+$/i.test(value), 'Use an https link.');
 
 export const settingsSchema = z.object({
+  legalName: optionalText(180),
+  tradingName: optionalText(180),
   phone: optionalText(40),
   email: z.string().trim().email().max(180).nullable().optional().or(z.literal('')).transform((value) => value || null),
   addressLine: optionalText(255),
@@ -119,7 +121,6 @@ export const settingsSchema = z.object({
   footerText: optionalText(800),
   seoTitle: optionalText(180),
   seoDescription: optionalText(320),
-  staffLoginUrl: z.string().trim().max(255).nullable().optional().refine((value) => !value || /^https?:\/\/[^\s]+$/i.test(value), 'Use the ERP login address.'),
 });
 
 export const mediaUploadSchema = z.object({

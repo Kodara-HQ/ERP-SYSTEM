@@ -20,7 +20,6 @@ export interface Settings {
   footerText: string | null;
   seoTitle: string;
   seoDescription: string | null;
-  staffLoginUrl: string;
 }
 
 export interface Block {

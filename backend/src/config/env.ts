@@ -62,7 +62,6 @@ export const env = {
   host: optional('HOST', '0.0.0.0') || '0.0.0.0',
   clientOrigin: optional('CLIENT_ORIGIN', 'http://localhost:5173'),
   erpPublicUrl: origin('ERP_PUBLIC_URL', 'http://127.0.0.1:5173'),
-  websitePublicUrl: origin('WEBSITE_PUBLIC_URL', 'http://127.0.0.1:5174'),
   trustProxy: optional('TRUST_PROXY', 'false') === 'true',
   db: {
     host: optional('DB_HOST', '127.0.0.1'),
@@ -95,8 +94,6 @@ export const env = {
     user: optional('SMTP_USER'),
     password: optional('SMTP_PASSWORD'),
     from: optional('MAIL_FROM'),
-    // Where new website enquiries are reported. Falls back to the email in Website settings.
-    enquiryNotifyTo: optional('ENQUIRY_NOTIFY_EMAIL'),
   },
   // The SaaS platform that companies register on. BAJOGO ENTERPRISE is one company on it.
   platform: {

@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const api = env.VITE_API_PROXY || 'http://127.0.0.1:4000';
+  const api = env.VITE_API_PROXY || 'http://127.0.0.1:4200';
   return {
     plugins: [react()],
     server: {

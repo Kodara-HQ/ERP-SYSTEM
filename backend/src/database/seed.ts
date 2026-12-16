@@ -319,11 +319,21 @@ export async function seedLedger(): Promise<void> {
     ['1010', 'Bank', 'asset'],
     ['1020', 'Petty cash', 'asset'],
     ['1100', 'Accounts receivable', 'asset'],
+    ['1200', 'Input tax recoverable', 'asset'],
     ['2000', 'Accounts payable', 'liability'],
+    ['2100', 'Taxes payable', 'liability'],
     ['3000', 'Equity', 'equity'],
     ['4000', 'Operating income', 'income'],
+    ['4100', 'Service income', 'income'],
+    ['4200', 'Investment income', 'income'],
+    ['4900', 'Other income', 'income'],
     ['5000', 'Operating expense', 'expense'],
     ['5100', 'Salaries', 'expense'],
+    ['5200', 'Transport', 'expense'],
+    ['5300', 'Utilities', 'expense'],
+    ['5400', 'Fuel', 'expense'],
+    ['5500', 'Maintenance and repairs', 'expense'],
+    ['5600', 'Office and administration', 'expense'],
   ];
   for (const [code, name, accountType] of accounts) {
     await execute(

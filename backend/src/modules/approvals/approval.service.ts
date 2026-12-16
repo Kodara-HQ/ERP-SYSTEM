@@ -1055,7 +1055,7 @@ async function budgetPosition(row: RequestRow) {
   const departmentId = Number(row.department_id);
   const approved = Number((await queryOne<RowDataPacket>(
     pool,
-    `SELECT COALESCE(SUM(amount), 0) AS total FROM budgets WHERE status = 'approved' AND budget_year = ? AND department_id = ?`,
+    `SELECT COALESCE(SUM(COALESCE(revised_amount, amount)), 0) AS total FROM budgets WHERE status IN ('approved', 'closed') AND budget_year = ? AND department_id = ?`,
     [year, departmentId],
   ))?.total ?? 0);
   const spent = Number((await queryOne<RowDataPacket>(

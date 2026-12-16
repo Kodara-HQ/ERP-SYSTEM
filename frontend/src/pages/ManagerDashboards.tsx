@@ -493,7 +493,7 @@ export function FinanceManagerDashboard({ data, currency, viewer, canOpen, inbox
             { label: 'New Transaction', to: '/finance', icon: Calculator, tone: 'green' },
             { label: 'Generate Report', to: '/finance/reports', icon: FileBarChart, tone: 'blue' },
             { label: 'Set Budget', to: '/finance/budgets', icon: CalendarDays, tone: 'violet' },
-            { label: 'Payments', to: '/finance/payments', icon: Receipt, tone: 'amber' },
+            { label: 'Expenses', to: '/finance/payments', icon: Receipt, tone: 'amber' },
             { label: 'Manage Suppliers', to: '/procurement/suppliers', icon: Users, tone: 'blue' },
             { label: 'Account Settings', to: '/settings', icon: Settings, tone: 'green' },
           ]} />

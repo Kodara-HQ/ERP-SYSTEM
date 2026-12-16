@@ -191,14 +191,14 @@ async function budgetUse() {
   const year = new Date().getFullYear();
   const rows = await query<RowDataPacket[]>(
     pool,
-    `SELECT b.amount,
+    `SELECT COALESCE(b.revised_amount, b.amount) AS amount,
             COALESCE((
               SELECT SUM(l.debit - l.credit) FROM journal_lines l
               JOIN journals j ON j.id = l.journal_id
               WHERE l.ledger_account_id = b.ledger_account_id AND l.department_id = b.department_id
                 AND j.journal_date BETWEEN ? AND ?
             ), 0) AS actual
-     FROM budgets b WHERE b.status = 'approved' AND b.budget_year = ?`,
+     FROM budgets b WHERE b.status IN ('approved', 'closed') AND b.budget_year = ?`,
     [`${year}-01-01`, `${year}-12-31`, year],
   );
   return {

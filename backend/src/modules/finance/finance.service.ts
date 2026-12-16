@@ -11,18 +11,18 @@ import { nextReference, requireCompanyId } from '../../services/companyContext';
 import type { AuthContext } from '../../types/auth';
 import { HttpError, notFound } from '../../utils/httpError';
 
-type Actor = { userId: number; ipAddress: string | null; userAgent: string | null };
+export type Actor = { userId: number; ipAddress: string | null; userAgent: string | null };
 type AccountType = 'asset' | 'liability' | 'equity' | 'income' | 'expense';
 
-function cents(value: number | string): number {
+export function cents(value: number | string): number {
   return Math.round(Number(value) * 100);
 }
 
-function fromCents(value: number): string {
+export function fromCents(value: number): string {
   return (value / 100).toFixed(2);
 }
 
-async function accountByCode(db: Db, companyId: number, code: string) {
+export async function accountByCode(db: Db, companyId: number, code: string) {
   const row = await queryOne<RowDataPacket>(
     db,
     'SELECT * FROM ledger_accounts WHERE company_id = ? AND code = ?',
@@ -32,7 +32,7 @@ async function accountByCode(db: Db, companyId: number, code: string) {
   return row;
 }
 
-async function postableAccount(db: Db, companyId: number, id: number, expected?: AccountType) {
+export async function postableAccount(db: Db, companyId: number, id: number, expected?: AccountType) {
   const row = await queryOne<RowDataPacket>(
     db,
     'SELECT * FROM ledger_accounts WHERE id = ? AND company_id = ?',
@@ -47,7 +47,7 @@ async function postableAccount(db: Db, companyId: number, id: number, expected?:
   return row;
 }
 
-async function activeCash(db: Db, companyId: number, id: number, kind?: 'bank' | 'petty' | 'cash') {
+export async function activeCash(db: Db, companyId: number, id: number, kind?: 'bank' | 'petty' | 'cash') {
   const row = await queryOne<RowDataPacket>(
     db,
     'SELECT * FROM cash_accounts WHERE id = ? AND company_id = ?',
@@ -57,6 +57,21 @@ async function activeCash(db: Db, companyId: number, id: number, kind?: 'bank' |
     throw new HttpError(422, 'Choose an active cash account.', 'INVALID_CASH_ACCOUNT');
   }
   return row;
+}
+
+/**
+ * The next reference for a finance record, using the company's own prefix: the journal prefix with its
+ * last part swapped, so BJG-JNL gives BJG-REV for income.
+ */
+export async function financeReference(db: Db, sequenceKey: string, code: string): Promise<string> {
+  await execute(db, 'INSERT INTO reference_sequences (sequence_key, next_value) VALUES (?, 1) ON DUPLICATE KEY UPDATE sequence_key = sequence_key', [sequenceKey]);
+  const setting = await queryOne<RowDataPacket>(db, 'SELECT setting_value FROM system_settings WHERE setting_key = ?', ['journal_prefix']);
+  const journalPrefix = setting ? String(setting.setting_value).replace(/^"|"$/g, '') : 'ERP-JNL';
+  const prefix = journalPrefix.includes('-') ? journalPrefix.replace(/-[^-]*$/, `-${code}`) : `${journalPrefix}-${code}`;
+  const row = await queryOne<RowDataPacket>(db, 'SELECT next_value FROM reference_sequences WHERE sequence_key = ? FOR UPDATE', [sequenceKey]);
+  const value = Number(row?.next_value ?? 1);
+  await db.query('UPDATE reference_sequences SET next_value = next_value + 1 WHERE sequence_key = ?', [sequenceKey]);
+  return `${prefix}-${String(value).padStart(5, '0')}`;
 }
 
 export async function postJournal(db: Db, input: {
@@ -239,31 +254,170 @@ export async function reverseJournal(auth: AuthContext, id: number, input: { jou
   });
 }
 
+const approvalStatuses: Record<string, string> = {
+  submitted: 'pending', returned: 'returned', approved: 'approved', paid: 'approved', rejected: 'rejected', cancelled: 'cancelled',
+};
+
 function mapPayment(row: RowDataPacket) {
+  const amount = Number(row.amount);
+  const amountPaid = Number(row.amount_paid ?? 0);
   return {
     id: Number(row.id),
     referenceNumber: String(row.reference_number),
     payee: String(row.payee),
     purpose: String(row.purpose),
-    amount: Number(row.amount),
+    amount,
+    taxAmount: Number(row.tax_amount ?? 0),
+    expenseDate: row.expense_date == null ? null : String(row.expense_date).slice(0, 10),
     status: String(row.status),
+    approvalStatus: approvalStatuses[String(row.status)] ?? String(row.status),
+    paymentStatus: String(row.payment_status ?? 'unpaid'),
+    amountPaid,
+    outstanding: Number(fromCents(cents(amount) - cents(amountPaid))),
+    paymentDate: row.payment_date == null ? null : String(row.payment_date).slice(0, 10),
+    paymentMethod: row.payment_method == null ? null : String(row.payment_method),
+    documentNumber: row.document_number == null ? null : String(row.document_number),
+    budgetId: row.budget_id == null ? null : Number(row.budget_id),
+    budget: row.budget_name == null ? null : `${row.budget_reference} · ${row.budget_name}`,
     approvalRequestId: row.approval_request_id == null ? null : Number(row.approval_request_id),
     supplierInvoiceId: row.supplier_invoice_id == null ? null : Number(row.supplier_invoice_id),
     journalId: row.journal_id == null ? null : Number(row.journal_id),
     cashAccountId: Number(row.cash_account_id),
+    cashAccount: row.cash_name == null ? null : String(row.cash_name),
     expenseAccountId: Number(row.expense_account_id),
+    category: row.expense_account_name == null ? null : String(row.expense_account_name),
+    departmentId: row.department_id == null ? null : Number(row.department_id),
+    department: row.department_name == null ? null : String(row.department_name),
+    branch: row.branch_name == null ? null : String(row.branch_name),
+    requestedBy: row.requested_by_name == null ? null : String(row.requested_by_name),
+    approvedBy: row.approved_by_name == null ? null : String(row.approved_by_name),
+    approvedAt: row.approved_at ?? null,
+    createdAt: row.created_at ?? null,
   };
+}
+
+/** Requests with the names a reader needs; the visibility filter applies to the request itself. */
+function paymentSelect(where: string) {
+  return `SELECT p.*, b.reference_number AS budget_reference, b.name AS budget_name, c.name AS cash_name,
+                 a.name AS expense_account_name, d.name AS department_name, br.name AS branch_name,
+                 COALESCE(TRIM(CONCAT(re.first_name, ' ', re.last_name)), ru.username) AS requested_by_name,
+                 au.username AS approved_by_name
+          FROM (SELECT * FROM payment_requests WHERE ${where}) p
+          LEFT JOIN budgets b ON b.id = p.budget_id
+          LEFT JOIN cash_accounts c ON c.id = p.cash_account_id
+          LEFT JOIN ledger_accounts a ON a.id = p.expense_account_id
+          LEFT JOIN departments d ON d.id = p.department_id
+          LEFT JOIN branches br ON br.id = p.branch_id
+          LEFT JOIN users ru ON ru.id = p.requester_user_id
+          LEFT JOIN employees re ON re.id = ru.employee_id
+          LEFT JOIN users au ON au.id = p.approved_by`;
+}
+
+async function paymentById(db: Db, id: number) {
+  const row = await queryOne<RowDataPacket>(db, paymentSelect('id = ?'), [id]);
+  if (!row) throw notFound('Payment request');
+  return mapPayment(row);
 }
 
 export async function listPayments(auth: AuthContext) {
   const visibility = await recordVisibility(auth);
   const scope = transactionClause(visibility, { department: 'department_id', user: 'requester_user_id' });
+  const rows = await query<RowDataPacket[]>(pool, `${paymentSelect(scope.sql)} ORDER BY p.id DESC LIMIT 200`, scope.params);
+  return rows.map(mapPayment);
+}
+
+/** What one expense payment has been paid in parts. */
+export async function paymentHistory(id: number) {
   const rows = await query<RowDataPacket[]>(
     pool,
-    `SELECT * FROM payment_requests WHERE ${scope.sql} ORDER BY id DESC LIMIT 200`,
-    scope.params,
+    `SELECT e.*, c.name AS cash_name, u.username, j.reference_number AS journal_reference
+     FROM expense_payments e
+     JOIN cash_accounts c ON c.id = e.cash_account_id
+     JOIN users u ON u.id = e.paid_by
+     JOIN journals j ON j.id = e.journal_id
+     WHERE e.payment_request_id = ? ORDER BY e.id`,
+    [id],
   );
-  return rows.map(mapPayment);
+  return rows.map((row) => ({
+    id: Number(row.id),
+    amount: Number(row.amount),
+    paidOn: String(row.paid_on).slice(0, 10),
+    cashAccount: String(row.cash_name),
+    paymentMethod: row.payment_method == null ? null : String(row.payment_method),
+    transactionReference: row.transaction_reference == null ? null : String(row.transaction_reference),
+    journalReference: String(row.journal_reference),
+    paidBy: String(row.username),
+  }));
+}
+
+/**
+ * Where a budget stands: its allocation (the revised amount once revised), the expense posted to its
+ * department and account in its year, approved expenses not yet paid, and requests still awaiting approval.
+ */
+export async function budgetPosition(db: Db, budgetId: number, excludeRequestId = 0) {
+  const row = await queryOne<RowDataPacket>(
+    db,
+    `SELECT COALESCE(b.revised_amount, b.amount) AS allocation,
+            COALESCE((
+              SELECT SUM(l.debit - l.credit) FROM journal_lines l JOIN journals j ON j.id = l.journal_id
+              WHERE l.ledger_account_id = b.ledger_account_id AND l.department_id = b.department_id
+                AND EXTRACT(YEAR FROM j.journal_date) = b.budget_year
+            ), 0) AS spent,
+            COALESCE((
+              SELECT SUM(p.amount - p.amount_paid) FROM payment_requests p
+              WHERE p.budget_id = b.id AND p.status = 'approved' AND p.payment_status <> 'paid' AND p.id <> ?
+            ), 0) AS committed,
+            COALESCE((
+              SELECT SUM(p.amount) FROM payment_requests p
+              WHERE p.budget_id = b.id AND p.status IN ('submitted', 'returned') AND p.id <> ?
+            ), 0) AS pending
+     FROM budgets b WHERE b.id = ?`,
+    [excludeRequestId, excludeRequestId, budgetId],
+  );
+  const allocation = cents(row?.allocation ?? 0);
+  const spent = cents(row?.spent ?? 0);
+  const committed = cents(row?.committed ?? 0);
+  const pending = cents(row?.pending ?? 0);
+  return {
+    allocation: Number(fromCents(allocation)),
+    spent: Number(fromCents(spent)),
+    committed: Number(fromCents(committed)),
+    pending: Number(fromCents(pending)),
+    available: Number(fromCents(allocation - spent - committed)),
+  };
+}
+
+/**
+ * The approved budget an expense is charged to: the one chosen, or the department's budget for that
+ * account and year. An expense with no budget is allowed and shows as unbudgeted; one with a budget
+ * cannot take more than the budget has left after spending, commitments and other pending requests.
+ */
+async function chargeBudget(db: Db, companyId: number, input: {
+  budgetId?: number | null; departmentId: number; accountId: number; year: number; amount: number; excludeRequestId?: number;
+}) {
+  let budget: RowDataPacket | null;
+  if (input.budgetId) {
+    budget = await queryOne<RowDataPacket>(db, 'SELECT * FROM budgets WHERE id = ? AND company_id = ?', [input.budgetId, companyId]);
+    if (!budget || (budget.status !== 'approved' && budget.status !== 'closed')) throw new HttpError(422, 'Choose an approved budget.', 'INVALID_BUDGET');
+    if (Number(budget.department_id) !== input.departmentId || Number(budget.ledger_account_id) !== input.accountId || Number(budget.budget_year) !== input.year) {
+      throw new HttpError(422, 'That budget is for another department, expense category or year.', 'INVALID_BUDGET');
+    }
+  } else {
+    budget = await queryOne<RowDataPacket>(
+      db,
+      `SELECT * FROM budgets WHERE company_id = ? AND department_id = ? AND ledger_account_id = ? AND budget_year = ? AND status IN ('approved', 'closed')
+       ORDER BY CASE WHEN status = 'approved' THEN 0 ELSE 1 END, id DESC LIMIT 1`,
+      [companyId, input.departmentId, input.accountId, input.year],
+    );
+  }
+  if (!budget) return null;
+  if (budget.status === 'closed') throw new HttpError(422, `Budget ${budget.reference_number} is closed. No more spending can be charged to it.`, 'BUDGET_CLOSED');
+  const position = await budgetPosition(db, Number(budget.id), input.excludeRequestId ?? 0);
+  const left = cents(position.available) - cents(position.pending);
+  if (cents(input.amount) > left) {
+    throw new HttpError(422, `This is more than budget ${budget.reference_number} has left: ${fromCents(Math.max(left, 0))} available.`, 'OVER_BUDGET');
+  }
+  return Number(budget.id);
 }
 
 export async function createPayment(auth: AuthContext, input: {
@@ -273,6 +427,11 @@ export async function createPayment(auth: AuthContext, input: {
   expenseAccountId: number;
   cashAccountId: number;
   supplierInvoiceId?: number | null;
+  expenseDate?: string;
+  taxAmount?: number;
+  paymentMethod?: string | null;
+  documentNumber?: string | null;
+  budgetId?: number | null;
 }, actor: Actor) {
   if (!hasPermission(auth, 'finance.request') && !hasPermission(auth, 'finance.manage')) {
     throw new HttpError(403, 'You do not have permission to perform this action.', 'FORBIDDEN');
@@ -281,12 +440,16 @@ export async function createPayment(auth: AuthContext, input: {
     const companyId = await requireCompanyId(connection);
     await postableAccount(connection, companyId, input.expenseAccountId, 'expense');
     await activeCash(connection, companyId, input.cashAccountId);
+    const taxAmount = input.taxAmount ?? 0;
+    if (cents(taxAmount) >= cents(input.amount)) throw new HttpError(422, 'The tax must be less than the amount.', 'INVALID_TAX');
+    const expenseDate = input.expenseDate ?? new Date().toISOString().slice(0, 10);
     if (input.supplierInvoiceId) {
       const invoice = await queryOne<RowDataPacket>(connection, 'SELECT * FROM supplier_invoices WHERE id = ? AND company_id = ? FOR UPDATE', [input.supplierInvoiceId, companyId]);
       if (!invoice || invoice.journal_id == null) throw new HttpError(422, 'Post the supplier invoice to the ledger before requesting payment.', 'INVOICE_NOT_POSTED');
+      if (taxAmount > 0) throw new HttpError(422, 'Tax is on the supplier invoice, not on the payment against it.', 'INVALID_TAX');
       const reserved = await scalar(
         connection,
-        `SELECT COALESCE(SUM(amount), 0) FROM payment_requests WHERE supplier_invoice_id = ? AND status IN ('submitted', 'returned', 'approved')`,
+        `SELECT COALESCE(SUM(amount - amount_paid), 0) FROM payment_requests WHERE supplier_invoice_id = ? AND status IN ('submitted', 'returned', 'approved')`,
         [input.supplierInvoiceId],
       );
       if (cents(input.amount) + cents(reserved) > cents(invoice.outstanding)) {
@@ -301,14 +464,24 @@ export async function createPayment(auth: AuthContext, input: {
       )
       : null;
     if (!assignment?.department_id) throw new HttpError(422, 'A payment request needs an employee assignment in a department.', 'NO_DEPARTMENT');
+    // An invoice already posted its expense when it was put on the ledger, so it is not charged to a budget again.
+    const budgetId = input.supplierInvoiceId ? null : await chargeBudget(connection, companyId, {
+      budgetId: input.budgetId, departmentId: Number(assignment.department_id), accountId: input.expenseAccountId,
+      year: Number(expenseDate.slice(0, 4)), amount: input.amount,
+    });
     const reference = await nextReference(connection, 'payment_request', 'payment_request_prefix');
     const created = await execute(
       connection,
       `INSERT INTO payment_requests (
          company_id, reference_number, requester_user_id, department_id, branch_id, payee, purpose, amount,
-         expense_account_id, cash_account_id, supplier_invoice_id, status
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted')`,
-      [companyId, reference, auth.userId, assignment.department_id, assignment.branch_id, input.payee, input.purpose, input.amount, input.expenseAccountId, input.cashAccountId, input.supplierInvoiceId ?? null],
+         expense_account_id, cash_account_id, supplier_invoice_id, status, expense_date, tax_amount, payment_method,
+         document_number, budget_id
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?, ?, ?, ?, ?)`,
+      [
+        companyId, reference, auth.userId, assignment.department_id, assignment.branch_id, input.payee, input.purpose, input.amount,
+        input.expenseAccountId, input.cashAccountId, input.supplierInvoiceId ?? null, expenseDate, fromCents(cents(taxAmount)),
+        input.paymentMethod ?? null, input.documentNumber ?? null, budgetId,
+      ],
     );
     const approval = await createRequest(auth, {
       workflowCode: 'PAYMENT',
@@ -322,8 +495,7 @@ export async function createPayment(auth: AuthContext, input: {
       sourceId: created.insertId,
     }, actor, connection);
     await execute(connection, 'UPDATE payment_requests SET approval_request_id = ? WHERE id = ?', [approval.id, created.insertId]);
-    const row = await queryOne<RowDataPacket>(connection, 'SELECT * FROM payment_requests WHERE id = ?', [created.insertId]);
-    return mapPayment(row!);
+    return paymentById(connection, created.insertId);
   });
 }
 
@@ -334,17 +506,34 @@ export async function resubmitPayment(auth: AuthContext, id: number, actor: Acto
     throw new HttpError(403, 'Only the requester can resubmit this payment.', 'NOT_REQUESTER');
   }
   if (row.status !== 'returned' || !row.approval_request_id) throw new HttpError(409, 'Only a returned payment can be resubmitted.', 'NOT_RETURNED');
+  if (row.budget_id != null) {
+    const companyId = await requireCompanyId(pool);
+    await chargeBudget(pool, companyId, {
+      budgetId: Number(row.budget_id), departmentId: Number(row.department_id), accountId: Number(row.expense_account_id),
+      year: Number(String(row.expense_date).slice(0, 4)), amount: Number(row.amount), excludeRequestId: id,
+    });
+  }
   await resubmitRequest(auth, Number(row.approval_request_id), actor);
-  const updated = await queryOne<RowDataPacket>(pool, 'SELECT * FROM payment_requests WHERE id = ?', [id]);
-  return mapPayment(updated!);
+  return paymentById(pool, id);
 }
 
-export async function payRequest(auth: AuthContext, id: number, actor: Actor) {
+/**
+ * Pays an approved expense, all of what is still owed or part of it. Approval and payment are separate:
+ * the request stays approved while it is unpaid or partly paid. Each payment posts its own journal, with
+ * any recoverable tax taken in proportion.
+ */
+export async function payRequest(auth: AuthContext, id: number, actor: Actor, input: {
+  amount?: number;
+  paidOn?: string;
+  cashAccountId?: number;
+  paymentMethod?: string | null;
+  transactionReference?: string | null;
+} = {}) {
   return withTransaction(async (connection) => {
     const companyId = await requireCompanyId(connection);
     const request = await queryOne<RowDataPacket>(connection, 'SELECT * FROM payment_requests WHERE id = ? FOR UPDATE', [id]);
     if (!request) throw notFound('Payment request');
-    if (request.status !== 'approved' || request.journal_id != null) {
+    if (request.status !== 'approved' || request.payment_status === 'paid') {
       throw new HttpError(409, 'Only an approved unpaid request can be paid.', 'NOT_APPROVED');
     }
     await assertPaymentSegregation(connection, {
@@ -352,48 +541,77 @@ export async function payRequest(auth: AuthContext, id: number, actor: Actor) {
       payerUserId: auth.userId,
       requesterUserId: Number(request.requester_user_id),
     });
+    const total = cents(request.amount);
+    const before = cents(request.amount_paid);
+    const owed = total - before;
+    const paying = input.amount == null ? owed : cents(input.amount);
+    if (paying <= 0 || paying > owed) throw new HttpError(422, `The payment is more than the ${fromCents(owed)} still owed.`, 'OVER_PAYMENT');
+    const after = before + paying;
+    const paymentStatus = after === total ? 'paid' : 'partially_paid';
+    const paidOn = input.paidOn ?? new Date().toISOString().slice(0, 10);
+    const amount = Number(fromCents(paying));
     await writeAudit(connection, {
       userId: actor.userId, action: 'finance.payment.execute', module: 'finance', entityType: 'payment_request', entityId: id,
-      previousValue: { status: request.status }, newValue: { status: 'paid', amount: Number(request.amount), payee: request.payee, executedBy: auth.userId },
+      previousValue: { paymentStatus: request.payment_status, amountPaid: fromCents(before) },
+      newValue: { paymentStatus, amount: fromCents(paying), payee: request.payee, executedBy: auth.userId },
       ipAddress: actor.ipAddress, userAgent: actor.userAgent,
     });
-    const cash = await activeCash(connection, companyId, Number(request.cash_account_id));
-    const amount = Number(request.amount);
+    const cash = await activeCash(connection, companyId, input.cashAccountId ?? Number(request.cash_account_id));
+    const memo = input.transactionReference ?? null;
+    let lines: Array<{ accountId: number; departmentId?: number | null; debit: number; credit: number; memo?: string | null }>;
     if (request.supplier_invoice_id != null) {
       const invoice = await queryOne<RowDataPacket>(connection, 'SELECT * FROM supplier_invoices WHERE id = ? FOR UPDATE', [request.supplier_invoice_id]);
-      if (!invoice || cents(invoice.outstanding) < cents(amount)) throw new HttpError(422, 'The supplier invoice cannot take this payment.', 'OVER_PAYMENT');
+      if (!invoice || cents(invoice.outstanding) < paying) throw new HttpError(422, 'The supplier invoice cannot take this payment.', 'OVER_PAYMENT');
       const payable = await accountByCode(connection, companyId, '2000');
-      const journal = await postJournal(connection, {
-        companyId,
-        journalDate: new Date().toISOString().slice(0, 10),
-        description: `Pay ${request.reference_number}`,
-        sourceType: 'payment_request',
-        sourceId: id,
-        userId: auth.userId,
-        lines: [
-          { accountId: Number(payable.id), debit: amount, credit: 0 },
-          { accountId: Number(cash.ledger_account_id), debit: 0, credit: amount },
-        ],
-      }, actor);
+      lines = [
+        { accountId: Number(payable.id), debit: amount, credit: 0 },
+        { accountId: Number(cash.ledger_account_id), debit: 0, credit: amount, memo },
+      ];
       await execute(connection, 'UPDATE supplier_invoices SET outstanding = outstanding - ? WHERE id = ?', [amount, invoice.id]);
-      await execute(connection, `UPDATE payment_requests SET status = 'paid', journal_id = ? WHERE id = ?`, [journal.id, id]);
-      return { ...journal, status: 'paid' };
+    } else {
+      const totalTax = cents(request.tax_amount);
+      const taxShare = Math.round((after * totalTax) / total) - Math.round((before * totalTax) / total);
+      lines = [
+        { accountId: Number(request.expense_account_id), departmentId: request.department_id == null ? null : Number(request.department_id), debit: Number(fromCents(paying - taxShare)), credit: 0 },
+      ];
+      if (taxShare > 0) lines.push({ accountId: Number((await accountByCode(connection, companyId, '1200')).id), debit: Number(fromCents(taxShare)), credit: 0, memo: 'Recoverable tax' });
+      lines.push({ accountId: Number(cash.ledger_account_id), debit: 0, credit: amount, memo });
     }
     const journal = await postJournal(connection, {
       companyId,
-      journalDate: new Date().toISOString().slice(0, 10),
-      description: `Pay ${request.reference_number}`,
+      journalDate: paidOn,
+      description: `Pay ${request.reference_number}${paymentStatus === 'partially_paid' ? ' (part payment)' : ''}`,
       sourceType: 'payment_request',
       sourceId: id,
       userId: auth.userId,
-      lines: [
-        { accountId: Number(request.expense_account_id), departmentId: request.department_id == null ? null : Number(request.department_id), debit: amount, credit: 0 },
-        { accountId: Number(cash.ledger_account_id), debit: 0, credit: amount },
-      ],
+      lines,
     }, actor);
-    await execute(connection, `UPDATE payment_requests SET status = 'paid', journal_id = ? WHERE id = ?`, [journal.id, id]);
-    return { ...journal, status: 'paid' };
+    await execute(
+      connection,
+      `INSERT INTO expense_payments (payment_request_id, cash_account_id, amount, paid_on, payment_method, transaction_reference, journal_id, paid_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, cash.id, amount, paidOn, input.paymentMethod ?? request.payment_method ?? null, memo, journal.id, auth.userId],
+    );
+    // A fully paid request keeps the old 'paid' status as well, which earlier screens and reports read.
+    await execute(
+      connection,
+      `UPDATE payment_requests SET amount_paid = ?, payment_status = ?, payment_date = ?, journal_id = ?, status = ? WHERE id = ?`,
+      [fromCents(after), paymentStatus, paidOn, journal.id, paymentStatus === 'paid' ? 'paid' : 'approved', id],
+    );
+    return { ...journal, status: paymentStatus === 'paid' ? 'paid' : 'approved', paymentStatus, amountPaid: Number(fromCents(after)), outstanding: Number(fromCents(total - after)) };
   });
+}
+
+/** The person whose decision completed an approval. */
+async function finalDecider(db: Db, requestId: number) {
+  const row = await queryOne<RowDataPacket>(
+    db,
+    `SELECT decided_by_user_id FROM approval_request_steps
+     WHERE request_id = ? AND status = 'approved' AND decided_by_user_id IS NOT NULL
+     ORDER BY decided_at DESC, id DESC LIMIT 1`,
+    [requestId],
+  );
+  return row?.decided_by_user_id == null ? null : Number(row.decided_by_user_id);
 }
 
 async function syncPayment(db: Db, event: ApprovalChange) {
@@ -403,8 +621,12 @@ async function syncPayment(db: Db, event: ApprovalChange) {
   };
   const status = mapped[event.status];
   if (!status) return;
-  const row = await queryOne<RowDataPacket>(db, 'SELECT status FROM payment_requests WHERE id = ? FOR UPDATE', [event.sourceId]);
+  const row = await queryOne<RowDataPacket>(db, 'SELECT status, approved_by FROM payment_requests WHERE id = ? FOR UPDATE', [event.sourceId]);
   if (!row || row.status === 'paid') return;
+  if (status === 'approved' && row.approved_by == null) {
+    await execute(db, 'UPDATE payment_requests SET status = ?, approved_by = ?, approved_at = CURRENT_TIMESTAMP WHERE id = ?', [status, await finalDecider(db, event.requestId), event.sourceId]);
+    return;
+  }
   await execute(db, 'UPDATE payment_requests SET status = ? WHERE id = ?', [status, event.sourceId]);
 }
 
@@ -542,29 +764,67 @@ export async function receiveCustomerPayment(auth: AuthContext, invoiceId: numbe
   });
 }
 
-function mapBudget(row: RowDataPacket) {
+function mapBudget(row: RowDataPacket, position?: Awaited<ReturnType<typeof budgetPosition>>) {
   return {
     id: Number(row.id),
     referenceNumber: String(row.reference_number),
+    name: String(row.name ?? row.purpose),
+    category: String(row.category ?? 'operational'),
     departmentId: Number(row.department_id),
+    department: row.department_name == null ? null : String(row.department_name),
     ledgerAccountId: Number(row.ledger_account_id),
+    account: row.account_name == null ? null : `${row.account_code} · ${row.account_name}`,
     budgetYear: Number(row.budget_year),
     amount: Number(row.amount),
+    revisedAmount: row.revised_amount == null ? null : Number(row.revised_amount),
+    revisionReason: row.revision_reason == null ? null : String(row.revision_reason),
     purpose: String(row.purpose),
     status: String(row.status),
+    preparedBy: row.prepared_by_name == null ? null : String(row.prepared_by_name),
+    approvedBy: row.approved_by_name == null ? null : String(row.approved_by_name),
+    approvedAt: row.approved_at ?? null,
     approvalRequestId: row.approval_request_id == null ? null : Number(row.approval_request_id),
+    ...(position ?? { allocation: Number(row.revised_amount ?? row.amount), spent: 0, committed: 0, pending: 0, available: Number(row.revised_amount ?? row.amount) }),
   };
+}
+
+function budgetSelect(where: string) {
+  return `SELECT b.*, d.name AS department_name, a.code AS account_code, a.name AS account_name,
+                 pu.username AS prepared_by_name, au.username AS approved_by_name
+          FROM (SELECT * FROM budgets WHERE ${where}) b
+          LEFT JOIN departments d ON d.id = b.department_id
+          LEFT JOIN ledger_accounts a ON a.id = b.ledger_account_id
+          LEFT JOIN users pu ON pu.id = b.requester_user_id
+          LEFT JOIN users au ON au.id = b.approved_by`;
+}
+
+async function budgetById(db: Db, id: number) {
+  const row = await queryOne<RowDataPacket>(db, budgetSelect('id = ?'), [id]);
+  if (!row) throw notFound('Budget');
+  return mapBudget(row, await budgetPosition(db, id));
 }
 
 export async function listBudgets(auth: AuthContext) {
   const visibility = await recordVisibility(auth);
   const scope = transactionClause(visibility, { department: 'department_id', user: 'requester_user_id' });
-  const rows = await query<RowDataPacket[]>(
-    pool,
-    `SELECT * FROM budgets WHERE ${scope.sql} ORDER BY id DESC LIMIT 200`,
-    scope.params,
-  );
-  return rows.map(mapBudget);
+  const rows = await query<RowDataPacket[]>(pool, `${budgetSelect(scope.sql)} ORDER BY b.id DESC LIMIT 200`, scope.params);
+  const result = [];
+  for (const row of rows) result.push(mapBudget(row, await budgetPosition(pool, Number(row.id))));
+  return result;
+}
+
+async function submitBudgetIn(connection: Db, auth: AuthContext, budget: RowDataPacket, actor: Actor) {
+  const approval = await createRequest(auth, {
+    workflowCode: 'BUDGET',
+    title: `Budget ${budget.reference_number}`,
+    details: String(budget.purpose),
+    amount: Number(budget.amount),
+    departmentId: Number(budget.department_id),
+    submit: true,
+    sourceType: 'budget',
+    sourceId: Number(budget.id),
+  }, actor, connection);
+  await execute(connection, `UPDATE budgets SET status = 'submitted', approval_request_id = ? WHERE id = ?`, [approval.id, budget.id]);
 }
 
 export async function createBudget(auth: AuthContext, input: {
@@ -573,6 +833,9 @@ export async function createBudget(auth: AuthContext, input: {
   budgetYear: number;
   amount: number;
   purpose: string;
+  name?: string;
+  category?: 'operational' | 'capital' | 'administrative';
+  submit?: boolean;
 }, actor: Actor) {
   if (!hasPermission(auth, 'finance.request') && !hasPermission(auth, 'finance.manage')) {
     throw new HttpError(403, 'You do not have permission to perform this action.', 'FORBIDDEN');
@@ -586,26 +849,78 @@ export async function createBudget(auth: AuthContext, input: {
       throw new HttpError(403, 'A budget can be submitted only for your department.', 'DEPARTMENT_SCOPE');
     }
     await postableAccount(connection, companyId, input.ledgerAccountId, 'expense');
+    const existing = await queryOne<RowDataPacket>(
+      connection,
+      `SELECT reference_number FROM budgets WHERE company_id = ? AND department_id = ? AND ledger_account_id = ? AND budget_year = ?
+         AND status IN ('draft', 'submitted', 'returned', 'approved')`,
+      [companyId, input.departmentId, input.ledgerAccountId, input.budgetYear],
+    );
+    if (existing) {
+      throw new HttpError(409, `Budget ${existing.reference_number} already covers this department, category and year. Revise it instead.`, 'DUPLICATE_BUDGET');
+    }
     const reference = await nextReference(connection, 'budget', 'budget_prefix');
     const created = await execute(
       connection,
-      `INSERT INTO budgets (company_id, reference_number, requester_user_id, department_id, ledger_account_id, budget_year, amount, purpose, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'submitted')`,
-      [companyId, reference, auth.userId, input.departmentId, input.ledgerAccountId, input.budgetYear, input.amount, input.purpose],
+      `INSERT INTO budgets (company_id, reference_number, requester_user_id, department_id, ledger_account_id, budget_year, amount, purpose, status, name, category)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`,
+      [companyId, reference, auth.userId, input.departmentId, input.ledgerAccountId, input.budgetYear, input.amount, input.purpose,
+        (input.name ?? input.purpose).slice(0, 160), input.category ?? 'operational'],
     );
-    const approval = await createRequest(auth, {
-      workflowCode: 'BUDGET',
-      title: `Budget ${reference}`,
-      details: input.purpose,
-      amount: input.amount,
-      departmentId: input.departmentId,
-      submit: true,
-      sourceType: 'budget',
-      sourceId: created.insertId,
-    }, actor, connection);
-    await execute(connection, 'UPDATE budgets SET approval_request_id = ? WHERE id = ?', [approval.id, created.insertId]);
-    const row = await queryOne<RowDataPacket>(connection, 'SELECT * FROM budgets WHERE id = ?', [created.insertId]);
-    return mapBudget(row!);
+    if (input.submit !== false) {
+      const row = await queryOne<RowDataPacket>(connection, 'SELECT * FROM budgets WHERE id = ?', [created.insertId]);
+      await submitBudgetIn(connection, auth, row!, actor);
+    }
+    return budgetById(connection, created.insertId);
+  });
+}
+
+export async function submitBudget(auth: AuthContext, id: number, actor: Actor) {
+  return withTransaction(async (connection) => {
+    const budget = await queryOne<RowDataPacket>(connection, 'SELECT * FROM budgets WHERE id = ? FOR UPDATE', [id]);
+    if (!budget) throw notFound('Budget');
+    if (Number(budget.requester_user_id) !== auth.userId && !hasPermission(auth, 'finance.manage')) {
+      throw new HttpError(403, 'Only the person who prepared this budget can submit it.', 'NOT_REQUESTER');
+    }
+    if (budget.status !== 'draft') throw new HttpError(409, 'Only a draft budget can be submitted.', 'NOT_DRAFT');
+    await submitBudgetIn(connection, auth, budget, actor);
+    return budgetById(connection, id);
+  });
+}
+
+/** A new allocation for an approved budget. It cannot go below what is already spent and committed. */
+export async function reviseBudget(_auth: AuthContext, id: number, input: { revisedAmount: number; reason: string }, actor: Actor) {
+  return withTransaction(async (connection) => {
+    const budget = await queryOne<RowDataPacket>(connection, 'SELECT * FROM budgets WHERE id = ? FOR UPDATE', [id]);
+    if (!budget) throw notFound('Budget');
+    if (budget.status !== 'approved') throw new HttpError(409, 'Only an approved budget can be revised.', 'NOT_APPROVED');
+    const position = await budgetPosition(connection, id);
+    const floor = cents(position.spent) + cents(position.committed);
+    if (cents(input.revisedAmount) < floor) {
+      throw new HttpError(422, `The revised amount cannot be less than the ${fromCents(floor)} already spent and committed.`, 'BELOW_COMMITTED');
+    }
+    await execute(connection, 'UPDATE budgets SET revised_amount = ?, revision_reason = ? WHERE id = ?', [fromCents(cents(input.revisedAmount)), input.reason, id]);
+    await writeAudit(connection, {
+      userId: actor.userId, action: 'budget.revise', module: 'finance', entityType: 'budget', entityId: id,
+      previousValue: { amount: position.allocation }, newValue: { amount: input.revisedAmount, reason: input.reason },
+      ipAddress: actor.ipAddress, userAgent: actor.userAgent,
+    });
+    return budgetById(connection, id);
+  });
+}
+
+/** A closed budget takes no new spending; what was already approved can still be paid. */
+export async function closeBudget(auth: AuthContext, id: number, actor: Actor) {
+  return withTransaction(async (connection) => {
+    const budget = await queryOne<RowDataPacket>(connection, 'SELECT * FROM budgets WHERE id = ? FOR UPDATE', [id]);
+    if (!budget) throw notFound('Budget');
+    if (budget.status !== 'approved') throw new HttpError(409, 'Only an approved budget can be closed.', 'NOT_APPROVED');
+    await execute(connection, `UPDATE budgets SET status = 'closed', closed_by = ?, closed_at = CURRENT_TIMESTAMP WHERE id = ?`, [auth.userId, id]);
+    await writeAudit(connection, {
+      userId: actor.userId, action: 'budget.close', module: 'finance', entityType: 'budget', entityId: id,
+      previousValue: { status: 'approved' }, newValue: { status: 'closed' },
+      ipAddress: actor.ipAddress, userAgent: actor.userAgent,
+    });
+    return budgetById(connection, id);
   });
 }
 
@@ -616,6 +931,12 @@ async function syncBudget(db: Db, event: ApprovalChange) {
   };
   const status = mapped[event.status];
   if (!status) return;
+  const row = await queryOne<RowDataPacket>(db, 'SELECT status, approved_by FROM budgets WHERE id = ? FOR UPDATE', [event.sourceId]);
+  if (!row || row.status === 'closed') return;
+  if (status === 'approved' && row.approved_by == null) {
+    await execute(db, 'UPDATE budgets SET status = ?, approved_by = ?, approved_at = CURRENT_TIMESTAMP WHERE id = ?', [status, await finalDecider(db, event.requestId), event.sourceId]);
+    return;
+  }
   await execute(db, 'UPDATE budgets SET status = ? WHERE id = ?', [status, event.sourceId]);
 }
 
@@ -650,7 +971,7 @@ export async function unclearedLines(cashAccountId: number, to: string) {
   if (!cash) throw notFound('Cash account');
   const rows = await query<RowDataPacket[]>(
     pool,
-    `SELECT l.id, j.reference_number, j.journal_date, j.description, l.debit, l.credit
+    `SELECT l.id, j.reference_number, j.journal_date, j.description, l.debit, l.credit, l.memo
      FROM journal_lines l JOIN journals j ON j.id = l.journal_id
      WHERE l.ledger_account_id = ? AND l.cleared_on IS NULL AND j.journal_date <= ?
      ORDER BY j.journal_date, l.id`,
@@ -663,6 +984,7 @@ export async function unclearedLines(cashAccountId: number, to: string) {
     description: String(row.description),
     debit: Number(row.debit),
     credit: Number(row.credit),
+    transactionReference: row.memo == null ? null : String(row.memo),
   }));
 }
 
@@ -768,7 +1090,7 @@ export async function financeSummary(range: { from: string; to: string }) {
   );
   const budgets = await query<RowDataPacket[]>(
     pool,
-    `SELECT b.id, d.name AS department_name, a.code, b.amount,
+    `SELECT b.id, d.name AS department_name, a.code, COALESCE(b.revised_amount, b.amount) AS amount,
             COALESCE((
               SELECT SUM(l.debit - l.credit) FROM journal_lines l
               JOIN journals j ON j.id = l.journal_id
@@ -778,7 +1100,7 @@ export async function financeSummary(range: { from: string; to: string }) {
      FROM budgets b
      JOIN departments d ON d.id = b.department_id
      JOIN ledger_accounts a ON a.id = b.ledger_account_id
-     WHERE b.status = 'approved' AND b.budget_year = ?`,
+     WHERE b.status IN ('approved', 'closed') AND b.budget_year = ?`,
     [`${range.from.slice(0, 4)}-01-01`, `${range.from.slice(0, 4)}-12-31`, Number(range.from.slice(0, 4))],
   );
   const departmental = await query<RowDataPacket[]>(

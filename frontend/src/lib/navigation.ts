@@ -49,6 +49,7 @@ import {
   Target,
   Gauge,
   Users2,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -103,8 +104,9 @@ export const navigation: NavItem[] = [
   { group: 'Inventory', label: 'Stock', to: '/inventory', icon: Warehouse, permission: 'inventory.manage', workspace: 'inventory', end: true },
   { group: 'Inventory', label: 'Stock reports', to: '/inventory/reports', icon: BarChart3, permission: 'inventory.view', workspace: 'inventory' },
   { group: 'Finance', label: 'Ledger', to: '/finance', icon: Landmark, permission: 'finance.view', workspace: 'finance', end: true },
-  { group: 'Finance', label: 'Payments', to: '/finance/payments', icon: Receipt, permission: 'finance.view', workspace: 'finance' },
-  { group: 'Finance', label: 'Payments', to: '/finance/payments', icon: Receipt, permission: 'finance.request' },
+  { group: 'Finance', label: 'Income & revenue', to: '/finance/income', icon: Wallet, permission: 'finance.view', workspace: 'finance' },
+  { group: 'Finance', label: 'Expenses', to: '/finance/payments', icon: Receipt, permission: 'finance.view', workspace: 'finance' },
+  { group: 'Finance', label: 'Expenses', to: '/finance/payments', icon: Receipt, permission: 'finance.request' },
   { group: 'Finance', label: 'Budgets', to: '/finance/budgets', icon: BarChart3, permission: 'finance.view', workspace: 'finance' },
   { group: 'Finance', label: 'Budgets', to: '/finance/budgets', icon: BarChart3, permission: 'finance.request' },
   { group: 'Finance', label: 'Financial reports', to: '/finance/reports', icon: BarChart3, permission: 'finance.view', workspace: 'finance' },

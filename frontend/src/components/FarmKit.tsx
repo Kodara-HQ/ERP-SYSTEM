@@ -55,11 +55,11 @@ export function StatusBadge({ value }: { value: string }) {
   return tone[value] ? <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${tone[value]}`}>{label(value)}</span> : <Badge value={value} />;
 }
 
-export function PageTitle({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
+export function PageTitle({ title, description, action, section = 'Farm operations' }: { title: string; description: string; action?: ReactNode; section?: string }) {
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-[0.14em] text-olive">Farm operations</div>
+        <div className="text-xs font-semibold uppercase tracking-[0.14em] text-olive">{section}</div>
         <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
         <p className="mt-0.5 max-w-3xl text-sm text-slate-600">{description}</p>
       </div>
@@ -129,7 +129,7 @@ export function DataTable<T extends object>({ rows, columns, search, filters = [
         <div className="flex flex-wrap gap-2">
           {search ? <input className={`${controlClass} max-w-xs`} placeholder="Search" value={term} onChange={(event) => { setTerm(event.target.value); setPage(1); }} aria-label="Search" /> : null}
           {filters.map((filter, index) => (
-            <select key={filter.label} className={`${controlClass} w-auto min-w-[9rem]`} value={chosen[index] ?? ''} aria-label={filter.label}
+            <select key={filter.label} className={`${controlClass.replace('w-full', 'w-auto')} min-w-[9rem]`} value={chosen[index] ?? ''} aria-label={filter.label}
               onChange={(event) => { setChosen({ ...chosen, [index]: event.target.value }); setPage(1); }}>
               <option value="">{filter.label}: all</option>
               {filter.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -197,24 +197,28 @@ export function payload(fields: FieldDef[], values: Values): Record<string, unkn
   return body;
 }
 
-/** A form dialog built from field definitions. Blank optional fields are sent as null. */
-export function FormModal({ title, fields, initial, submitLabel = 'Save', onClose, onSubmit, pending, error, note }: {
+/**
+ * A form dialog built from field definitions, laid out landscape: two columns, or three for a long record
+ * (`wide`). Blank optional fields are sent as null.
+ */
+export function FormModal({ title, fields, initial, submitLabel = 'Save', onClose, onSubmit, pending, error, note, wide = false }: {
   title: string; fields: FieldDef[]; initial?: Record<string, unknown>; submitLabel?: string; onClose: () => void;
-  onSubmit: (body: Record<string, unknown>) => void; pending?: boolean; error?: string; note?: ReactNode;
+  onSubmit: (body: Record<string, unknown>) => void; pending?: boolean; error?: string; note?: ReactNode; wide?: boolean;
 }) {
   const [values, setValues] = useState<Values>(() => toValues(fields, initial));
+  const full = wide ? 'sm:col-span-2 lg:col-span-3' : 'sm:col-span-2';
   return (
-    <Modal title={title} onClose={onClose}>
-      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
+    <Modal title={title} onClose={onClose} wide={wide}>
+      <form className={`grid gap-3 sm:grid-cols-2 ${wide ? 'lg:grid-cols-3' : ''}`} onSubmit={(event) => {
         event.preventDefault();
         const body = payload(fields, values);
         for (const field of fields) if (!field.required && body[field.name] === null && initial?.[field.name] === undefined && field.type !== 'checkbox') delete body[field.name];
         onSubmit(body);
       }}>
-        {note ? <div className="text-sm text-slate-600 sm:col-span-2">{note}</div> : null}
-        {error ? <div className="sm:col-span-2"><ErrorText>{error}</ErrorText></div> : null}
+        {note ? <div className={`text-sm text-slate-600 ${full}`}>{note}</div> : null}
+        {error ? <div className={full}><ErrorText>{error}</ErrorText></div> : null}
         {fields.map((field) => (
-          <div key={field.name} className={field.wide || field.type === 'textarea' ? 'sm:col-span-2' : ''}>
+          <div key={field.name} className={field.wide || field.type === 'textarea' ? full : ''}>
             {field.type === 'checkbox' ? (
               <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
                 <input type="checkbox" className="h-4 w-4" checked={Boolean(values[field.name])} onChange={(event) => setValues({ ...values, [field.name]: event.target.checked })} />
@@ -238,7 +242,7 @@ export function FormModal({ title, fields, initial, submitLabel = 'Save', onClos
             {field.help ? <p className="mt-1 text-xs text-slate-500">{field.help}</p> : null}
           </div>
         ))}
-        <div className="flex justify-end gap-2 sm:col-span-2">
+        <div className={`flex justify-end gap-2 ${full}`}>
           <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
           <Button type="submit" disabled={pending}>{pending ? 'Saving…' : submitLabel}</Button>
         </div>
@@ -312,26 +316,30 @@ function readBase64(file: File): Promise<string> {
   });
 }
 
-/** Photographs and documents attached to a daily report or incident. Attachments cannot be removed. */
-export function Attachments({ entity, id, canAdd }: { entity: 'daily-reports' | 'incidents'; id: number; canAdd: boolean }) {
-  const files = useFarmQuery<Array<{ id: number; fileName: string; contentType: string; sizeBytes: number; uploadedBy: string }>>(`/farm/${entity}/${id}/documents`);
+/**
+ * Photographs and documents attached to a record. Attachments cannot be removed. `path` is the record's
+ * documents address under the API, for records outside the farm module.
+ */
+export function Attachments({ entity, id, canAdd, path, title = 'Photographs and attachments' }: { entity?: 'daily-reports' | 'incidents'; id: number; canAdd: boolean; path?: string; title?: string }) {
+  const base = path ?? `/farm/${entity}/${id}/documents`;
+  const files = useFarmQuery<Array<{ id: number; fileName: string; contentType: string; sizeBytes: number; uploadedBy: string }>>(base);
   const upload = useFarmAction(async (file: File) => {
     if (file.size > 5 * 1024 * 1024) throw new ApiError(413, 'A file can be at most 5 MB.');
-    return send(`/farm/${entity}/${id}/documents`, 'POST', { fileName: file.name, contentType: file.type || 'application/octet-stream', contentBase64: await readBase64(file) });
+    return send(base, 'POST', { fileName: file.name, contentType: file.type || 'application/octet-stream', contentBase64: await readBase64(file) });
   });
   return (
     <div className="grid gap-2">
-      <div className="text-sm font-semibold text-ink">Photographs and attachments</div>
+      <div className="text-sm font-semibold text-ink">{title}</div>
       {upload.error ? <ErrorText>{upload.error}</ErrorText> : null}
       <ul className="grid gap-2 sm:grid-cols-2">
         {files.data?.map((file) => (
           <li key={file.id} className="rounded-md border border-line p-2 text-sm">
             {file.contentType.startsWith('image/') ? (
-              <a href={`/api/v1/farm/${entity}/${id}/documents/${file.id}`} target="_blank" rel="noreferrer">
-                <img src={`/api/v1/farm/${entity}/${id}/documents/${file.id}`} alt={file.fileName} className="mb-1 h-28 w-full rounded object-cover" />
+              <a href={`/api/v1${base}/${file.id}`} target="_blank" rel="noreferrer">
+                <img src={`/api/v1${base}/${file.id}`} alt={file.fileName} className="mb-1 h-28 w-full rounded object-cover" />
               </a>
             ) : null}
-            <a className="font-semibold text-pine" href={`/api/v1/farm/${entity}/${id}/documents/${file.id}`}>{file.fileName}</a>
+            <a className="font-semibold text-pine" href={`/api/v1${base}/${file.id}`}>{file.fileName}</a>
             <div className="text-xs text-slate-500">{Math.ceil(file.sizeBytes / 1024)} KB · {file.uploadedBy}</div>
           </li>
         ))}

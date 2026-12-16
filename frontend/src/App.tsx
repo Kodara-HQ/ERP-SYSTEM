@@ -71,6 +71,7 @@ const BudgetsPage = lazyPage(loadFinancePages, 'BudgetsPage');
 const FinanceReportsPage = lazyPage(loadFinancePages, 'FinanceReportsPage');
 const LedgerPage = lazyPage(loadFinancePages, 'LedgerPage');
 const PaymentsPage = lazyPage(loadFinancePages, 'PaymentsPage');
+const IncomePage = lazyPage(loadFinancePages, 'IncomePage');
 const loadSupplyPages = () => import('./pages/SupplyPages');
 const InventoryPage = lazyPage(loadSupplyPages, 'InventoryPage');
 const OrdersPage = lazyPage(loadSupplyPages, 'OrdersPage');
@@ -171,6 +172,7 @@ export function App() {
         <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/inventory/reports" element={<StockReportsPage />} />
         <Route path="/finance" element={<LedgerPage />} />
+        <Route path="/finance/income" element={<IncomePage />} />
         <Route path="/finance/payments" element={<PaymentsPage />} />
         <Route path="/finance/budgets" element={<BudgetsPage />} />
         <Route path="/finance/reports" element={<FinanceReportsPage />} />

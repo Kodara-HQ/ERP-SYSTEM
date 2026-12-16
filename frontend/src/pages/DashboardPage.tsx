@@ -31,12 +31,10 @@ import {
   Coins,
   Trophy,
   TrendingUp,
-  TrendingDown,
   Leaf,
   Wheat,
   Factory,
   Warehouse,
-  BookOpen,
   Megaphone,
   UserCheck,
   CalendarCheck,
@@ -49,7 +47,9 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart,
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { canOpenPath } from '../lib/navigation';
+import { roleName } from '../lib/roles';
 import { notificationTarget, timeAgo, type Notification, type NotificationResponse } from '../components/Shell';
+import { FinanceManagerDashboard, LegalManagerDashboard, ProductionManagerDashboard, type FinanceDetail, type LegalDetail, type ProductionDetail } from './ManagerDashboards';
 
 interface TrendMonth { month: string; label: string; approved: number; rejected: number; waiting: number; approvedAmount: number }
 
@@ -77,7 +77,9 @@ interface Summary {
     financeTrend?: { month: string; label: string; income: number; expense: number }[];
     budgetUse?: { year: number; budget: number; spent: number };
     departmentTasks?: { department: string; total: number; done: number }[];
-    financeDetail?: { year: number; receivables: number; payables: number; expenseByDepartment: { department: string; amount: number }[] };
+    financeDetail?: FinanceDetail;
+    legalDetail?: LegalDetail;
+    productionDetail?: ProductionDetail;
     operationsDetail?: {
       activitiesToday: number;
       activitiesThisMonth: number;
@@ -167,7 +169,7 @@ function personaFor(data: Data | undefined): Persona {
   if (data.executive) return 'ceo';
   if (data.finance) return 'finance';
   if (data.hr) return 'hr';
-  if (data.operations) return 'operations';
+  if (data.operations || data.productionDetail) return 'operations';
   if (data.legal) return 'legal';
   if (data.procurement || data.inventory) return 'supply';
   if (data.users || data.departments != null) return 'admin';
@@ -499,7 +501,10 @@ export function DashboardPage() {
   const linkClass = 'transition hover:-translate-y-0.5 hover:border-pine/40 hover:shadow-[0_10px_28px_rgba(62,60,40,0.12)] focus:outline-none focus-visible:ring-2 focus-visible:ring-pine';
 
   const greetingLine = `${greeting()}${user?.employeeName || user?.username ? `, ${(user?.employeeName || user?.username || '').split(' ')[0]}` : ''} · ${today()}`;
-  if (persona === 'finance' && data) return <FinanceDashboard data={data} money={money} canOpen={canOpen} greetingLine={greetingLine} />;
+  const viewer = { name: user?.employeeName || user?.username || '', role: (user?.roles ?? []).map(roleName).join(', '), company: user?.company?.name ?? '' };
+  if (persona === 'finance' && data) return <FinanceManagerDashboard data={data} currency={money} viewer={viewer} canOpen={canOpen} inbox={inbox.data?.data ?? []} />;
+  if (persona === 'legal' && data) return <LegalManagerDashboard data={data} viewer={viewer} canOpen={canOpen} />;
+  if (persona === 'operations' && data?.productionDetail) return <ProductionManagerDashboard data={data} viewer={viewer} canOpen={canOpen} />;
   if (persona === 'operations' && data) return <OperationsDashboard data={data} canOpen={canOpen} greetingLine={greetingLine} />;
   if (persona === 'hr' && data) return <HrDashboard data={data} canOpen={canOpen} notes={notes.data?.data ?? []} greetingLine={greetingLine} />;
 
@@ -1035,113 +1040,6 @@ function ProgressRows({ rows }: { rows: Array<{ label: string; percent: number; 
 const lineDot = (color: string) => ({ r: 4, fill: color, strokeWidth: 0 });
 const legendTop = { verticalAlign: 'top' as const, iconType: 'circle' as const, iconSize: 9, wrapperStyle: { fontSize: 12, color: ink.secondary, paddingBottom: 8 } };
 const sliceColors = [palette.pine, status.waiting, '#d97a5b', palette.olive, palette.navy, palette.khaki];
-
-function FinanceDashboard({ data, money, canOpen, greetingLine }: { data: Data; money: string; canOpen: (path: string) => boolean; greetingLine: string }) {
-  const trend = data.financeTrend ?? [];
-  const month = trend[trend.length - 1];
-  const previous = trend[trend.length - 2];
-  const posted = trend.some((item) => item.income !== 0 || item.expense !== 0);
-  const detail = data.financeDetail;
-  const moneyText = (value: number) => `${money} ${compact(value)}`.trim();
-  const profit = month ? month.income - month.expense : 0;
-
-  const cards: StatCard[] = [
-    { label: 'Total income', value: moneyText(month?.income ?? 0), change: percentChange(month?.income ?? 0, previous?.income), note: 'This month', icon: Coins, tone: 'bg-blue-50 text-brand-blue', to: '/finance/reports' },
-    { label: 'Total expenses', value: moneyText(month?.expense ?? 0), change: percentChange(month?.expense ?? 0, previous?.expense), note: 'This month', icon: TrendingDown, tone: 'bg-[#fbe3e3] text-[#b02f2f]', to: '/finance/reports', upIsGood: false },
-    { label: 'Net profit', value: moneyText(profit), change: previous ? percentChange(profit, previous.income - previous.expense) : null, note: 'Income less expenses', icon: TrendingUp, tone: 'bg-violet-50 text-brand-violet', to: '/finance/reports' },
-    { label: 'Outstanding receivables', value: moneyText(detail?.receivables ?? 0), change: null, note: `${data.finance?.openReceivables ?? 0} open invoices`, icon: Wallet, tone: 'bg-[#e3ecf9] text-[#2f5ea8]', to: '/finance/reports' },
-  ];
-
-  const expenses = detail?.expenseByDepartment ?? [];
-  const expenseTotal = expenses.reduce((sum, row) => sum + row.amount, 0);
-  const slices = [...expenses.slice(0, 4), ...(expenses.length > 4 ? [{ department: 'Other', amount: expenses.slice(4).reduce((sum, row) => sum + row.amount, 0) }] : [])]
-    .map((row, index) => ({ label: row.department, value: row.amount, share: expenseTotal ? Math.round((row.amount / expenseTotal) * 100) : 0, color: sliceColors[index % sliceColors.length] }));
-
-  const actions = [
-    { label: 'Record payment', to: '/finance/payments', icon: Receipt, tone: 'bg-cream text-pine' },
-    { label: 'Post to ledger', to: '/finance', icon: BookOpen, tone: 'bg-cream text-pine' },
-    { label: 'Budgets', to: '/finance/budgets', icon: Banknote, tone: 'bg-cream text-pine' },
-    { label: 'View reports', to: '/finance/reports', icon: FileText, tone: 'bg-[#e3ecf9] text-[#2f5ea8]' },
-  ].filter((action) => canOpen(action.to));
-
-  return (
-    <section className="mx-auto grid max-w-[1600px] gap-5">
-      <DashboardHeader title="Finance Dashboard" tagline="Financial control, business growth" greetingLine={greetingLine} />
-      <MyWorkStrip data={data} canOpen={canOpen} />
-      <StatCards cards={cards} canOpen={canOpen} />
-
-      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-12">
-        <article className={`${cardClass} p-5 lg:col-span-2 xl:col-span-5`}>
-          <h2 className="text-base font-bold text-ink">Cash flow</h2>
-          <p className="text-xs text-slate-500">{posted ? `Income and expenses posted each month${money ? `, in ${money}` : ''}` : 'Shows once income and expenses are posted to the ledger.'}</p>
-          <div className="mt-3 h-60">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={trend} barCategoryGap="28%" barGap={4}>
-                <CartesianGrid stroke={ink.grid} vertical={false} />
-                <XAxis dataKey="label" {...axis} />
-                <YAxis width={48} tickFormatter={compact} {...axis} />
-                <Tooltip cursor={{ fill: '#F3F0D2' }} content={<ChartTooltip money={money} />} />
-                <Legend {...legendTop} />
-                <Bar dataKey="income" name="Income" fill={palette.pine} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="expense" name="Expenses" fill={status.waiting} radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </article>
-
-        <article className={`${cardClass} p-5 xl:col-span-4`}>
-          <h2 className="text-base font-bold text-ink">Expense breakdown</h2>
-          <p className="text-xs text-slate-500">{detail?.year ?? new Date().getFullYear()} expenses by department</p>
-          {slices.length === 0 ? <div className="mt-4"><AllClear text="No expenses posted this year." /></div> : (
-            <div className="mt-3 flex flex-wrap items-center gap-4">
-              <div className="relative h-40 w-40 shrink-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={slices} dataKey="value" nameKey="label" innerRadius="70%" outerRadius="100%" startAngle={90} endAngle={-270} stroke="#fff" strokeWidth={2} isAnimationActive={false}>
-                      {slices.map((slice) => <Cell key={slice.label} fill={slice.color} />)}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-                  <div>
-                    <div className="text-3xl font-bold tabular-nums text-ink">{slices[0].share}%</div>
-                    <div className="max-w-[6rem] truncate text-xs text-slate-500">{slices[0].label}</div>
-                  </div>
-                </div>
-              </div>
-              <ul className="grid min-w-0 flex-1 gap-2 text-sm">
-                {slices.map((slice) => (
-                  <li key={slice.label} className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: slice.color }} />
-                    <span className="truncate text-slate-600">{slice.label}</span>
-                    <span className="ml-auto font-semibold tabular-nums">{slice.share}%</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </article>
-
-        <article className={`${cardClass} p-5 xl:col-span-3`}>
-          <h2 className="mb-3 text-base font-bold text-ink">Quick actions</h2>
-          <div className="grid gap-2.5">
-            {actions.map((action) => (
-              <Link key={action.label} to={action.to} className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold ring-1 ring-khaki/60 transition hover:-translate-y-0.5 hover:shadow-card ${action.tone}`}>
-                <action.icon size={18} /> {action.label}
-              </Link>
-            ))}
-          </div>
-          <dl className="mt-4 grid gap-1 border-t border-line pt-3 text-xs text-slate-500">
-            <div className="flex justify-between"><dt>Payments awaiting approval</dt><dd className="font-semibold text-ink">{data.finance?.pendingPayments ?? 0}</dd></div>
-            <div className="flex justify-between"><dt>Payables outstanding</dt><dd className="font-semibold text-ink">{moneyText(detail?.payables ?? 0)}</dd></div>
-          </dl>
-        </article>
-      </div>
-
-      <Banner icon={Coins} title="Stay on track" note="Monitor your financial performance in real time." action={{ label: 'Financial reports', to: '/finance/reports' }} canOpen={canOpen} />
-    </section>
-  );
-}
 
 function OperationsDashboard({ data, canOpen, greetingLine }: { data: Data; canOpen: (path: string) => boolean; greetingLine: string }) {
   const detail = data.operationsDetail;

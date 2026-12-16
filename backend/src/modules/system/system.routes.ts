@@ -246,8 +246,43 @@ async function financeDetail() {
     const name = row.department ? String(row.department) : 'Company-wide';
     byDepartment.set(name, (byDepartment.get(name) ?? 0) + Math.round(Number(row.debit) * 100) - Math.round(Number(row.credit) * 100));
   }
+  // The latest postings that touched income or expense accounts, for the recent transactions table.
+  const postings = await query<RowDataPacket[]>(
+    pool,
+    `SELECT j.id, j.reference_number, j.journal_date, j.description, a.account_type, l.debit, l.credit
+     FROM journals j
+     JOIN journal_lines l ON l.journal_id = j.id
+     JOIN ledger_accounts a ON a.id = l.ledger_account_id
+     WHERE a.account_type IN ('income', 'expense')
+       AND j.id IN (
+         SELECT id FROM (
+           SELECT DISTINCT j2.id, j2.journal_date FROM journals j2
+           JOIN journal_lines l2 ON l2.journal_id = j2.id
+           JOIN ledger_accounts a2 ON a2.id = l2.ledger_account_id
+           WHERE a2.account_type IN ('income', 'expense')
+           ORDER BY j2.journal_date DESC, j2.id DESC LIMIT 5
+         ) latest
+       )`,
+  );
+  const recentMap = new Map<number, { id: number; reference: string; date: string; description: string; incomeCents: number; expenseCents: number }>();
+  for (const row of postings) {
+    const id = Number(row.id);
+    const entry = recentMap.get(id) ?? { id, reference: String(row.reference_number), date: dayKey(row.journal_date), description: String(row.description), incomeCents: 0, expenseCents: 0 };
+    const debit = Math.round(Number(row.debit ?? 0) * 100);
+    const credit = Math.round(Number(row.credit ?? 0) * 100);
+    if (row.account_type === 'income') entry.incomeCents += credit - debit;
+    else entry.expenseCents += debit - credit;
+    recentMap.set(id, entry);
+  }
+  const recent = [...recentMap.values()]
+    .sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1))
+    .map((entry) => {
+      const income = entry.incomeCents >= entry.expenseCents;
+      return { id: entry.id, reference: entry.reference, date: entry.date, description: entry.description, type: income ? 'income' : 'expense', amount: (income ? entry.incomeCents : entry.expenseCents) / 100 };
+    });
   return {
     year,
+    recent,
     receivables: Number(Number(receivables[0]?.total ?? 0).toFixed(2)),
     payables: Number(Number(payables[0]?.total ?? 0).toFixed(2)),
     expenseByDepartment: [...byDepartment.entries()]
@@ -340,6 +375,151 @@ async function departmentTasks() {
     [since],
   );
   return rows.map((row) => ({ department: String(row.department), total: Number(row.total), done: Number(row.done ?? 0) }));
+}
+
+/** Live contracts, what is due next, open risks and recent legal work, for the legal dashboard. */
+async function legalDetail() {
+  const today = dayKey(new Date());
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const live = `status NOT IN ('draft', 'rejected') AND (expiry_on IS NULL OR expiry_on >= CURRENT_DATE)`;
+  const buckets = lastMonths(6).map((bucket) => ({ ...bucket, opened: 0, expiring: 0 }));
+  const opened = await query<RowDataPacket[]>(pool, 'SELECT created_at FROM legal_documents WHERE created_at >= ?', [`${buckets[0].month}-01`]);
+  for (const row of opened) {
+    const bucket = buckets.find((item) => item.month === monthKey(row.created_at));
+    if (bucket) bucket.opened += 1;
+  }
+  const expiring = await query<RowDataPacket[]>(pool, `SELECT expiry_on FROM legal_documents WHERE expiry_on >= ? AND status NOT IN ('draft', 'rejected')`, [`${buckets[0].month}-01`]);
+  for (const row of expiring) {
+    const bucket = buckets.find((item) => item.month === monthKey(row.expiry_on));
+    if (bucket) bucket.expiring += 1;
+  }
+  // What needs attention next: open obligations and contracts nearing expiry, soonest first.
+  const obligations = await query<RowDataPacket[]>(
+    pool,
+    `SELECT o.id, o.description, o.due_on, o.status, d.document_type, d.reference_number
+     FROM legal_obligations o JOIN legal_documents d ON d.id = o.document_id
+     WHERE o.status <> 'met' ORDER BY o.due_on LIMIT 5`,
+  );
+  const documents = await query<RowDataPacket[]>(
+    pool,
+    `SELECT id, title, document_type, status, expiry_on, counterparty FROM legal_documents
+     WHERE status NOT IN ('rejected') AND (status <> 'executed' OR expiry_on >= CURRENT_DATE)
+     ORDER BY CASE WHEN expiry_on IS NULL THEN 1 ELSE 0 END, expiry_on, updated_at DESC LIMIT 5`,
+  );
+  const comments = await query<RowDataPacket[]>(
+    pool,
+    `SELECT c.recommendation, c.created_at, d.title FROM legal_comments c JOIN legal_documents d ON d.id = c.document_id ORDER BY c.created_at DESC LIMIT 5`,
+  );
+  const changed = await query<RowDataPacket[]>(pool, `SELECT title, status, updated_at FROM legal_documents ORDER BY updated_at DESC LIMIT 5`);
+  const activity = [
+    ...comments.map((row) => ({ kind: 'comment', text: `${String(row.recommendation) === 'recommend' ? 'Recommended' : String(row.recommendation) === 'amend' ? 'Amendments asked' : 'Concern raised'}: ${String(row.title)}`, at: new Date(row.created_at).toISOString() })),
+    ...changed.map((row) => ({ kind: 'document', text: `${String(row.title)} · ${String(row.status).replace(/_/g, ' ')}`, at: new Date(row.updated_at).toISOString() })),
+  ].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 5);
+  return {
+    active: await scalar(pool, `SELECT COUNT(*) FROM legal_documents WHERE ${live}`),
+    newThisMonth: await scalar(pool, 'SELECT COUNT(*) FROM legal_documents WHERE created_at >= ?', [monthStart]),
+    openRisks: await scalar(pool, `SELECT COUNT(*) FROM legal_risks WHERE status <> 'closed'`),
+    highRisks: await scalar(pool, `SELECT COUNT(*) FROM legal_risks WHERE status <> 'closed' AND (likelihood = 'high' OR impact = 'high')`),
+    overdueObligations: await scalar(pool, `SELECT COUNT(*) FROM legal_obligations WHERE status <> 'met' AND due_on < CURRENT_DATE`),
+    byType: (await query<RowDataPacket[]>(pool, `SELECT document_type, COUNT(*) AS total FROM legal_documents WHERE ${live} GROUP BY document_type`))
+      .map((row) => ({ type: String(row.document_type), total: Number(row.total) })),
+    trend: buckets,
+    matters: documents.map((row) => ({ id: Number(row.id), title: String(row.title), type: String(row.document_type), status: String(row.status), counterparty: String(row.counterparty), dueOn: row.expiry_on ? dayKey(row.expiry_on) : null })),
+    obligations: obligations.map((row) => ({ id: Number(row.id), description: String(row.description), dueOn: dayKey(row.due_on), status: dayKey(row.due_on) < today && row.status !== 'met' ? 'overdue' : String(row.status), type: String(row.document_type), reference: String(row.reference_number) })),
+    activity,
+  };
+}
+
+/** Harvest output against targets, output by farm and crop, haulage, produce in store and recent field work. */
+async function productionDetail() {
+  const buckets = lastMonths(6).map((bucket) => ({ ...bucket, outputKg: 0, targetKg: 0 }));
+  const start = `${buckets[0].month}-01`;
+  const harvests = await query<RowDataPacket[]>(
+    pool,
+    `SELECT h.harvest_date, h.crop, h.quantity_kg, f.name AS farm FROM farm_harvests h JOIN farms f ON f.id = h.farm_id
+     WHERE h.status <> 'rejected' AND h.harvest_date >= ?`,
+    [start],
+  );
+  const thisKey = buckets[buckets.length - 1].month;
+  const lastKey = buckets[buckets.length - 2].month;
+  const byFarm = new Map<string, number>();
+  const byCrop = new Map<string, { thisMonth: number; lastMonth: number; total: number }>();
+  for (const row of harvests) {
+    const key = monthKey(row.harvest_date);
+    const kg = Number(row.quantity_kg ?? 0);
+    const bucket = buckets.find((item) => item.month === key);
+    if (bucket) bucket.outputKg += kg;
+    byFarm.set(String(row.farm), (byFarm.get(String(row.farm)) ?? 0) + kg);
+    const crop = byCrop.get(String(row.crop)) ?? { thisMonth: 0, lastMonth: 0, total: 0 };
+    crop.total += kg;
+    if (key === thisKey) crop.thisMonth += kg;
+    if (key === lastKey) crop.lastMonth += kg;
+    byCrop.set(String(row.crop), crop);
+  }
+  // Targets cover a period; each month gets its share by the days it overlaps.
+  const targets = await query<RowDataPacket[]>(pool, 'SELECT period_start, period_end, target_kg FROM farm_production_targets WHERE period_end >= ?', [start]);
+  const day = 24 * 60 * 60 * 1000;
+  for (const row of targets) {
+    const from = new Date(`${dayKey(row.period_start)}T00:00:00Z`).getTime();
+    const to = new Date(`${dayKey(row.period_end)}T00:00:00Z`).getTime() + day;
+    const perDay = Number(row.target_kg) / Math.max(1, Math.round((to - from) / day));
+    for (const bucket of buckets) {
+      const [year, month] = bucket.month.split('-').map(Number);
+      const monthFrom = Date.UTC(year, month - 1, 1);
+      const monthTo = Date.UTC(year, month, 1);
+      const overlap = Math.max(0, Math.min(to, monthTo) - Math.max(from, monthFrom));
+      bucket.targetKg += perDay * Math.round(overlap / day);
+    }
+  }
+  const trips = await query<RowDataPacket[]>(pool, `SELECT trip_date, status FROM haulage_trips WHERE trip_date >= ? AND status <> 'cancelled'`, [`${lastKey}-01`]);
+  // Produce the farms have harvested into store, with what is on hand now.
+  const stock = await query<RowDataPacket[]>(
+    pool,
+    `SELECT i.id, i.name, i.unit, i.reorder_level,
+            (SELECT COALESCE(SUM(b.quantity), 0) FROM stock_balances b WHERE b.item_id = i.id) AS on_hand
+     FROM stock_items i
+     WHERE i.status = 'active' AND i.id IN (SELECT stock_item_id FROM farm_harvests WHERE stock_item_id IS NOT NULL)
+     ORDER BY i.name LIMIT 6`,
+  );
+  const recentHarvests = await query<RowDataPacket[]>(
+    pool,
+    `SELECT h.harvest_date AS on_date, h.crop, h.quantity_kg, h.status, f.name AS farm, h.created_at FROM farm_harvests h JOIN farms f ON f.id = h.farm_id WHERE h.harvest_date <= CURRENT_DATE ORDER BY h.harvest_date DESC, h.id DESC LIMIT 5`,
+  );
+  const recentTrips = await query<RowDataPacket[]>(
+    pool,
+    `SELECT trip_date AS on_date, cargo, destination, quantity_kg, status, created_at FROM haulage_trips WHERE trip_date <= CURRENT_DATE ORDER BY trip_date DESC, id DESC LIMIT 5`,
+  );
+  const recentActivities = await query<RowDataPacket[]>(
+    pool,
+    `SELECT COALESCE(a.completed_on, a.scheduled_date) AS on_date, a.title, a.status, f.name AS farm, a.created_at FROM farm_activities a JOIN farms f ON f.id = a.farm_id
+     WHERE a.scheduled_date <= CURRENT_DATE ORDER BY COALESCE(a.completed_on, a.scheduled_date) DESC, a.id DESC LIMIT 5`,
+  );
+  const tripStatus: Record<string, string> = { planned: 'planned', in_transit: 'in_progress', delivered: 'completed', cancelled: 'cancelled' };
+  const harvestStatus: Record<string, string> = { recorded: 'in_progress', verified: 'completed', rejected: 'cancelled' };
+  const recent = [
+    ...recentHarvests.map((row) => ({ date: dayKey(row.on_date), activity: `Harvest · ${String(row.crop)} (${String(row.farm)})`, quantityKg: Number(row.quantity_kg), status: harvestStatus[String(row.status)] ?? 'in_progress', at: new Date(row.created_at).getTime() })),
+    ...recentTrips.map((row) => ({ date: dayKey(row.on_date), activity: `Transport · ${String(row.cargo ?? 'Cargo')} to ${String(row.destination)}`, quantityKg: row.quantity_kg == null ? null : Number(row.quantity_kg), status: tripStatus[String(row.status)] ?? 'planned', at: new Date(row.created_at).getTime() })),
+    ...recentActivities.map((row) => ({ date: dayKey(row.on_date), activity: `${String(row.title)} (${String(row.farm)})`, quantityKg: null, status: String(row.status), at: new Date(row.created_at).getTime() })),
+  ].sort((a, b) => (a.date === b.date ? b.at - a.at : a.date < b.date ? 1 : -1)).slice(0, 5).map(({ at: _at, ...row }) => row);
+  const round = (value: number) => Math.round(value * 100) / 100;
+  return {
+    trend: buckets.map((bucket) => ({ ...bucket, outputKg: round(bucket.outputKg), targetKg: round(bucket.targetKg) })),
+    farms: [...byFarm.entries()].map(([farm, kg]) => ({ farm, kg: round(kg) })).sort((a, b) => b.kg - a.kg),
+    crops: [...byCrop.entries()].map(([crop, row]) => ({ crop, thisMonthKg: round(row.thisMonth), lastMonthKg: round(row.lastMonth), totalKg: round(row.total) }))
+      .sort((a, b) => b.thisMonthKg - a.thisMonthKg || b.totalKg - a.totalKg),
+    trips: {
+      thisMonth: trips.filter((row) => monthKey(row.trip_date) === thisKey).length,
+      lastMonth: trips.filter((row) => monthKey(row.trip_date) === lastKey).length,
+      inTransit: trips.filter((row) => row.status === 'in_transit').length,
+    },
+    activeFarms: await scalar(pool, `SELECT COUNT(*) FROM farms WHERE status = 'active'`),
+    stock: stock.map((row) => {
+      const onHand = Number(row.on_hand ?? 0);
+      const reorder = Number(row.reorder_level ?? 0);
+      return { id: Number(row.id), name: String(row.name), unit: String(row.unit), onHand, low: reorder > 0 && onHand <= reorder, out: onHand <= 0 };
+    }),
+    recent,
+  };
 }
 
 export const dashboardRouter = Router();
@@ -517,6 +697,10 @@ dashboardRouter.get('/summary', asyncRoute(async (req, res) => {
       pendingReviews: await scalar(pool, `SELECT COUNT(*) FROM legal_documents WHERE status IN ('in_review', 'awaiting_ceo')`),
       expiring: await scalar(pool, `SELECT COUNT(*) FROM legal_documents WHERE expiry_on IS NOT NULL AND expiry_on <= DATE_ADD(CURRENT_DATE, INTERVAL 30 DAY) AND status NOT IN ('draft', 'rejected')`),
     };
+    summary.legalDetail = await legalDetail();
+  }
+  if (hasPermission(auth, 'farm.view') && workspaceAllows(gate, 'operations') && await moduleEnabled('farm')) {
+    summary.productionDetail = await productionDetail();
   }
   if (hasPermission(auth, 'operations.view') && workspaceAllows(gate, 'operations')) {
     summary.operations = {

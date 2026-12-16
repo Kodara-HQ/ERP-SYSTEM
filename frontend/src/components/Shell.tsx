@@ -1,14 +1,82 @@
 import { Suspense, useEffect, useState } from 'react';
-import { Bell, ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Sparkles } from 'lucide-react';
+import { BarChart3, Banknote, Bell, Briefcase, Building2, CheckCircle2, ChevronDown, Landmark, LogOut, Menu, Network, PanelLeftClose, PanelLeftOpen, Scale, Search, Settings, Shield, ShoppingCart, Sparkles, Tractor, Truck, Users, Warehouse, type LucideIcon } from 'lucide-react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { SiteFooter } from './SiteFooter';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { canOpenPath, isSelfServiceOnly, visibleNavigation } from '../lib/navigation';
+import { roleName } from '../lib/roles';
 
-/** Sidebar groups that expand and collapse. Each opens on its own when you are on one of its pages. */
-const collapsibleGroups = new Set(['Approvals', 'Procurement', 'Inventory', 'Finance', 'Operations', 'Farm Operations']);
+/** Icons and names for menu groups that hold several screens. */
+const groupIcons: Record<string, LucideIcon> = {
+  'My work': Briefcase,
+  Company: Building2,
+  Organisation: Network,
+  Approvals: CheckCircle2,
+  Administration: Shield,
+  HR: Users,
+  Procurement: ShoppingCart,
+  Inventory: Warehouse,
+  Finance: Landmark,
+  Payroll: Banknote,
+  Legal: Scale,
+  Operations: Truck,
+  'Farm Operations': Tractor,
+  Executive: BarChart3,
+  People: Users,
+  Settings: Settings,
+};
+const groupTitles: Record<string, string> = {
+  Finance: 'Financial Management',
+  Legal: 'Legal Management',
+  Operations: 'Haulage & Operations',
+  'Farm Operations': 'Production Management',
+  Procurement: 'Procurement',
+  Inventory: 'Stock & Inventory',
+  HR: 'Human Resources',
+};
+/** The small line under a one-screen menu entry. */
+const groupCaptions: Record<string, string> = {
+  Approvals: 'Pending approvals',
+  Payroll: 'Salaries & payslips',
+  Legal: 'Contracts & compliance',
+  Settings: 'Your profile',
+  People: 'Staff records',
+  Company: 'Company profile',
+  Executive: 'Reports & checks',
+  Operations: 'Daily operations',
+};
+
+function Badge({ count }: { count: number }) {
+  return <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-md bg-[#E5484D] px-1.5 text-[11px] font-bold text-white">{Math.min(count, 99)}</span>;
+}
+
+/** The card at the foot of the menu: fields drawn in SVG and a line for the company. */
+function SidebarMotto({ company }: { company: string }) {
+  return (
+    <div className="relative mx-3 mb-3 hidden h-28 shrink-0 overflow-hidden rounded-2xl ring-1 ring-[#F5C542]/60 [@media(min-height:820px)]:block">
+      <svg viewBox="0 0 240 112" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" aria-hidden="true">
+        <defs>
+          <linearGradient id="motto-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#8EC5FF" /><stop offset="1" stopColor="#D9F0FF" /></linearGradient>
+          <linearGradient id="motto-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.35" stopColor="#0A1B3D" stopOpacity="0" /><stop offset="1" stopColor="#0A1B3D" stopOpacity="0.85" /></linearGradient>
+        </defs>
+        <rect width="240" height="112" fill="url(#motto-sky)" />
+        <path d="M0 52 C50 40 100 50 150 42 C190 36 220 40 240 44 L240 112 L0 112 Z" fill="#7CC36A" />
+        <path d="M0 66 C60 54 120 64 180 56 C210 52 230 54 240 56 L240 112 L0 112 Z" fill="#3E9C45" />
+        {Array.from({ length: 12 }, (_, index) => (
+          <path key={index} d={`M${index * 22 - 10} 112 C${index * 22} 86 ${index * 22 + 6} 70 ${index * 22 + 14} 60`} stroke="#2A7A34" strokeWidth="5" fill="none" opacity="0.7" />
+        ))}
+        <rect width="240" height="112" fill="url(#motto-shade)" />
+      </svg>
+      <div className="absolute inset-x-0 bottom-0 p-3 text-center leading-tight">
+        <div className="font-display text-[15px] font-bold italic text-white drop-shadow">Growing Together,</div>
+        <div className="line-clamp-2 font-display text-[13px] font-bold italic leading-snug text-[#F5C542] drop-shadow" title={company}>A Stronger {company}</div>
+      </div>
+    </div>
+  );
+}
+
 
 interface SearchResponse {
   data: Record<string, { id: number; label: string }[]>;
@@ -149,10 +217,25 @@ export function Shell() {
     }
   }
 
-  const linkClass = (isActive: boolean) =>
-    `group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors duration-200 ${
-      isActive ? 'bg-cream font-semibold text-pine' : 'text-slate-600 hover:bg-canvas hover:text-navy'
-    } ${narrow ? 'lg:justify-center lg:px-0' : ''}`;
+  /** Top-level menu entries: white on navy, a green pill for the page you are on. */
+  const topClass = (isActive: boolean) =>
+    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-semibold transition-colors ${
+      isActive ? 'bg-gradient-to-r from-[#1E9E46] to-[#28B551] text-white shadow-[0_8px_20px_rgba(30,158,70,0.35)]' : 'text-white/95 hover:bg-white/[0.07]'
+    }`;
+  const railClass = (isActive: boolean) =>
+    `relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors lg:justify-center lg:px-0 ${
+      isActive ? 'bg-gradient-to-r from-[#1E9E46] to-[#28B551] text-white' : 'text-white/80 hover:bg-white/[0.07] hover:text-white'
+    }`;
+  const roleLabel = (user?.roles ?? []).map(roleName).join(', ');
+  // The red count on Approvals: requests waiting for this person's decision.
+  const approvalCount = useQuery({
+    queryKey: ['approvals', 'summary'],
+    enabled: permissions.includes('approvals.view'),
+    queryFn: () => api<{ data: { inbox: number; mine: number } }>('/v1/approvals/summary'),
+    refetchInterval: 60_000,
+  });
+  const waiting = approvalCount.data?.data.inbox ?? 0;
+
   const company = user?.company ?? null;
   const companyName = company?.name ?? 'Your company';
   const platformName = company?.platformName ?? 'WorkLedger ERP';
@@ -161,50 +244,94 @@ export function Shell() {
     <div className="flex h-screen overflow-hidden bg-canvas text-ink">
       {open ? <button className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-sm lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)} type="button" /> : null}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-line bg-white text-ink transition-[transform,width] lg:static lg:translate-x-0 ${
-          narrow ? 'lg:w-[84px]' : 'lg:w-72'
+        className={`fixed inset-y-0 left-0 z-40 flex w-[17.5rem] shrink-0 flex-col bg-[linear-gradient(180deg,#0A1B3D_0%,#0C2250_60%,#0A1B3D_100%)] text-white shadow-[4px_0_24px_rgba(10,27,61,0.25)] transition-[transform,width] lg:static lg:translate-x-0 ${
+          narrow ? 'lg:w-[84px]' : 'lg:w-[17.5rem]'
         } ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <Link to="/" onClick={() => setOpen(false)} className={`flex h-16 shrink-0 items-center gap-3 px-5 ${narrow ? 'lg:justify-center lg:px-0' : ''}`}>
-          <img src="/brand/logo.svg" alt="" className="h-10 w-10 shrink-0 rounded-xl shadow-glow" />
+        <Link to="/" onClick={() => setOpen(false)} className={`flex shrink-0 items-center gap-3 px-5 pb-4 pt-5 ${narrow ? 'lg:justify-center lg:px-0' : ''}`}>
+          <img src="/brand/logo.svg" alt="" className="h-12 w-12 shrink-0 rounded-xl bg-white/95 p-1 shadow-[0_6px_18px_rgba(0,0,0,0.25)]" />
           <div className={`min-w-0 leading-tight ${narrow ? 'lg:hidden' : ''}`}>
-            <div className="truncate font-display text-[15px] font-semibold text-navy" title={companyName}>{companyName}</div>
-            <div className="truncate text-xs text-slate-500">{selfService ? 'Employee self service' : platformName}</div>
+            <div className="line-clamp-2 font-display text-[17px] font-bold uppercase leading-[1.1] tracking-wide text-white" title={companyName}>{companyName}</div>
+            <div className="mt-1 truncate text-xs font-semibold italic text-[#F5C542]">{selfService ? 'Employee self service' : platformName}</div>
           </div>
         </Link>
-        <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
-          {selfService ? (
-            <div className="space-y-0.5">
+
+        <Link to="/settings" onClick={() => setOpen(false)} title="Your profile"
+          className={`mx-3 mb-3 flex shrink-0 items-center gap-3 rounded-2xl bg-white/[0.06] p-3 ring-1 ring-white/10 transition-colors hover:bg-white/10 ${narrow ? 'lg:mx-auto lg:justify-center lg:bg-transparent lg:p-1 lg:ring-0' : ''}`}>
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#28B551] to-[#1F6FEB] text-sm font-bold text-white ring-2 ring-white/80">
+            {initials(displayName)}
+          </span>
+          <span className={`min-w-0 flex-1 leading-tight ${narrow ? 'lg:hidden' : ''}`}>
+            <span className="block truncate text-[15px] font-bold text-white">{displayName}</span>
+            <span className="mt-0.5 flex items-center gap-1 text-[13px] font-semibold text-[#5FD37E]">
+              <span className="truncate">{selfService ? 'Employee' : roleLabel}</span>
+              <ChevronDown size={14} className="shrink-0" />
+            </span>
+          </span>
+        </Link>
+
+        <nav className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Main menu">
+          {narrow ? (
+            <div className="space-y-1">
               {items.map((item) => (
                 <NavLink key={item.to + item.label} to={item.to} end={item.to === '/' || item.end === true} onClick={() => setOpen(false)}
-                  title={narrow ? item.label : undefined} className={({ isActive }) => linkClass(isActive)}>
-                  <item.icon size={18} className="shrink-0" />
-                  <span className={`flex-1 truncate ${narrow ? 'lg:hidden' : ''}`}>{item.label}</span>
+                  title={`${item.group} · ${item.label}`} className={({ isActive }) => railClass(isActive)}>
+                  <item.icon size={20} className="shrink-0" />
+                  <span className="flex-1 truncate lg:hidden">{item.label}</span>
+                  {item.to === '/approvals' && waiting > 0 ? <span className="absolute right-1.5 top-1 h-2.5 w-2.5 rounded-full bg-[#E5484D] ring-2 ring-[#0B1F47]" /> : null}
                 </NavLink>
               ))}
             </div>
-          ) : groups.map((group, index) => {
-            const foldable = collapsibleGroups.has(group);
-            const showItems = narrow || !foldable || groupOpen(group);
-            return (
-              <div key={group} className="mb-3">
-                {narrow && index > 0 ? <div className="mx-3 mb-2 hidden border-t border-line lg:block" /> : null}
-                <div className={narrow ? 'lg:hidden' : ''}>
-                  {foldable ? (
-                    <button type="button" onClick={() => toggleGroup(group)} aria-expanded={groupOpen(group)}
-                      className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400 transition-colors hover:bg-canvas hover:text-slate-600">
-                      <span>{group}</span>
-                      <ChevronDown size={14} className={`transition-transform ${groupOpen(group) ? '' : '-rotate-90'}`} />
-                    </button>
-                  ) : group !== 'Overview' ? <div className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">{group}</div> : null}
+          ) : selfService ? (
+            <div className="space-y-1">
+              {items.map((item) => (
+                <NavLink key={item.to + item.label} to={item.to} end={item.to === '/' || item.end === true} onClick={() => setOpen(false)} className={({ isActive }) => topClass(isActive)}>
+                  <item.icon size={21} className="shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                </NavLink>
+              ))}
+            </div>
+          ) : groups.map((group) => {
+            const members = items.filter((item) => item.group === group);
+            // Overview links and one-screen groups sit at the top level, with the group as a caption.
+            if (group === 'Overview' || members.length === 1) {
+              return (
+                <div key={group} className="space-y-1 pb-1">
+                  {members.map((item) => (
+                    <NavLink key={item.to + item.label} to={item.to} end={item.to === '/' || item.end === true} onClick={() => setOpen(false)} className={({ isActive }) => topClass(isActive)}>
+                      <item.icon size={21} className="shrink-0" />
+                      <span className="min-w-0 flex-1 leading-tight">
+                        <span className="block truncate">{item.to === '/' ? 'Dashboard' : item.label}</span>
+                        {group !== 'Overview' ? <span className="block truncate text-xs font-normal opacity-75">{groupCaptions[group] ?? group}</span> : null}
+                      </span>
+                      {item.to === '/approvals' && waiting > 0 ? <Badge count={waiting} /> : null}
+                    </NavLink>
+                  ))}
                 </div>
-                {showItems ? (
-                  <div className="space-y-0.5">
-                    {items.filter((item) => item.group === group).map((item) => (
+              );
+            }
+            const expanded = groupOpen(group);
+            const GroupIcon = groupIcons[group] ?? members[0].icon;
+            const holdsPage = group === activeGroup;
+            return (
+              <div key={group} className="pb-1">
+                <button type="button" onClick={() => toggleGroup(group)} aria-expanded={expanded}
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-semibold transition-colors ${holdsPage && !expanded ? 'bg-white/10 text-white' : 'text-white/95 hover:bg-white/[0.07]'}`}>
+                  <GroupIcon size={21} className="shrink-0" />
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <span className="block truncate">{groupTitles[group] ?? group}</span>
+                    {!expanded ? <span className="block truncate text-xs font-normal text-white/65">{members.slice(0, 2).map((item) => item.label).join(' & ')}</span> : null}
+                  </span>
+                  {members.some((item) => item.to === '/approvals') && waiting > 0 ? <Badge count={waiting} /> : null}
+                  <ChevronDown size={16} className={`shrink-0 text-white/70 transition-transform ${expanded ? '' : '-rotate-90'}`} />
+                </button>
+                {expanded ? (
+                  <div className="ml-[22px] mt-0.5 space-y-0.5 border-l border-white/20 pl-3">
+                    {members.map((item) => (
                       <NavLink key={item.to + item.label} to={item.to} end={item.to === '/' || item.end === true} onClick={() => setOpen(false)}
-                        title={narrow ? `${group} · ${item.label}` : undefined} className={({ isActive }) => linkClass(isActive)}>
-                        <item.icon size={17} className="shrink-0" />
-                        <span className={`flex-1 truncate ${narrow ? 'lg:hidden' : ''}`}>{item.label}</span>
+                        className={({ isActive }) => `flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${isActive ? 'bg-gradient-to-r from-[#1E9E46] to-[#28B551] font-semibold text-white shadow-[0_6px_16px_rgba(30,158,70,0.35)]' : 'text-white/80 hover:bg-white/[0.07] hover:text-white'}`}>
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        {item.to === '/approvals' && waiting > 0 ? <Badge count={waiting} /> : null}
                       </NavLink>
                     ))}
                   </div>
@@ -213,17 +340,19 @@ export function Shell() {
             );
           })}
         </nav>
+
         {company?.status === 'trial' && !narrow ? (
-          <div className="mx-3 mb-3 rounded-2xl bg-brand-gradient p-4 text-white shadow-glow">
-            <div className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={16} /> Free trial</div>
-            <p className="mt-1 text-xs text-white/85">
+          <div className="mx-3 mb-3 shrink-0 rounded-2xl bg-white/[0.08] p-4 text-white ring-1 ring-white/15">
+            <div className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={16} className="text-[#F5C542]" /> Free trial</div>
+            <p className="mt-1 text-xs text-white/80">
               {company.trialDaysLeft === 1 ? '1 day left' : `${company.trialDaysLeft ?? 0} days left`} on the {company.plan} plan.
             </p>
-            <Link to="/billing" onClick={() => setOpen(false)} className="mt-3 inline-flex h-8 items-center rounded-lg bg-white px-3 text-xs font-semibold text-pine hover:bg-cream">Choose a plan</Link>
+            <Link to="/billing" onClick={() => setOpen(false)} className="mt-3 inline-flex h-8 items-center rounded-lg bg-[#28B551] px-3 text-xs font-semibold text-white hover:bg-[#1E9E46]">Choose a plan</Link>
           </div>
-        ) : null}
+        ) : !narrow ? <SidebarMotto company={companyName} /> : null}
+
         <button
-          className={`flex shrink-0 cursor-pointer items-center gap-3 border-t border-line px-6 py-4 text-sm text-slate-500 transition-colors hover:bg-canvas hover:text-navy ${narrow ? 'lg:justify-center lg:px-0' : ''}`}
+          className={`flex shrink-0 cursor-pointer items-center gap-3 border-t border-white/10 px-6 py-3.5 text-sm text-white/70 transition-colors hover:bg-white/[0.07] hover:text-white ${narrow ? 'lg:justify-center lg:px-0' : ''}`}
           onClick={() => signOut().then(() => navigate('/login'))}
           title="Sign out"
           type="button"
@@ -325,7 +454,7 @@ export function Shell() {
               </span>
               <span className="hidden min-w-0 text-left leading-tight sm:block">
                 <span className="block truncate text-sm font-semibold text-navy">{displayName}</span>
-                <span className="block max-w-[14rem] truncate text-xs text-slate-500">{selfService ? 'Employee' : user?.roles.join(', ')}</span>
+                <span className="block max-w-[14rem] truncate text-xs text-slate-500">{selfService ? 'Employee' : roleLabel}</span>
               </span>
             </Link>
             <button className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl text-slate-600 hover:bg-canvas" title="Sign out" aria-label="Sign out"

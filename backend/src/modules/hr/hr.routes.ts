@@ -53,7 +53,17 @@ import {
   reportQuerySchema,
   trainingSchema,
   vacancyWriteSchema,
+  documentParamSchema,
+  employeeActionSchema,
+  endContractSchema,
+  fileUploadSchema,
+  leaveTypeSchema,
+  letterSchema,
+  namedContractSchema,
+  qualificationParamSchema,
+  qualificationSchema,
 } from './hr.schema';
+import * as profile from './hr.profile';
 
 export const hrRouter = Router();
 hrRouter.use(requireAuth);
@@ -205,4 +215,103 @@ hrRouter.get('/reports.pdf', requirePermission('hr.view'), hrDesk, validate({ qu
 hrRouter.get('/reports', requirePermission('hr.view'), hrDesk, validate({ query: reportQuerySchema }), asyncRoute(async (req, res) => {
   const range = reportRange(req.query as { from?: string; to?: string });
   res.json({ data: { ...await hrSummary(req.auth!, range.from, range.to), from: range.from, to: range.to } });
+}));
+
+// ---- HR round 1: employee profile, contracts and letters, exits, settings ----
+
+type Sent = { contentType: string; fileName: string; content: Buffer };
+function sendFile(res: import('express').Response, file: Sent) {
+  res.setHeader('Content-Type', file.contentType);
+  res.setHeader('Content-Disposition', `${file.contentType.startsWith('image/') ? 'inline' : 'attachment'}; filename="${file.fileName.replace(/"/g, '')}"`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.send(file.content);
+}
+
+hrRouter.get('/employees/:id/profile', validate({ params: idParamSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await profile.employeeProfile(req.auth!, Number(req.params.id)) });
+}));
+
+hrRouter.post('/employees/:id/actions', requirePermission('hr.manage'), hrDesk, validate({ params: idParamSchema, body: employeeActionSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await profile.employeeAction(req.auth!, Number(req.params.id), req.body, actor(req)) });
+}));
+
+hrRouter.post('/employees/:id/qualifications', validate({ params: idParamSchema, body: qualificationSchema }), asyncRoute(async (req, res) => {
+  res.status(201).json({ data: await profile.addQualification(req.auth!, Number(req.params.id), req.body) });
+}));
+
+hrRouter.delete('/employees/:id/qualifications/:qualificationId', validate({ params: qualificationParamSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await profile.removeQualification(req.auth!, Number(req.params.id), Number(req.params.qualificationId)) });
+}));
+
+hrRouter.get('/employees/:id/photo', validate({ params: idParamSchema }), asyncRoute(async (req, res) => {
+  sendFile(res, await profile.photoContent(req.auth!, Number(req.params.id)));
+}));
+
+hrRouter.post('/employees/:id/photo', validate({ params: idParamSchema, body: fileUploadSchema }), asyncRoute(async (req, res) => {
+  res.status(201).json({ data: await profile.savePhoto(req.auth!, Number(req.params.id), req.body) });
+}));
+
+hrRouter.get('/employees/:id/documents', validate({ params: idParamSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await profile.employeeDocuments(req.auth!, Number(req.params.id)) });
+}));
+
+hrRouter.post('/employees/:id/documents', requirePermission('hr.manage'), hrDesk, validate({ params: idParamSchema, body: fileUploadSchema }), asyncRoute(async (req, res) => {
+  res.status(201).json({ data: await profile.addEmployeeDocument(req.auth!, Number(req.params.id), req.body) });
+}));
+
+hrRouter.get('/employees/:id/documents/:documentId', validate({ params: documentParamSchema }), asyncRoute(async (req, res) => {
+  sendFile(res, await profile.employeeDocumentContent(req.auth!, Number(req.params.id), Number(req.params.documentId)));
+}));
+
+hrRouter.get('/contract-records', requirePermission('hr.view'), hrDesk, asyncRoute(async (_req, res) => {
+  res.json({ data: await profile.listContracts() });
+}));
+
+hrRouter.post('/contract-records', requirePermission('hr.manage'), hrDesk, validate({ body: namedContractSchema }), asyncRoute(async (req, res) => {
+  res.status(201).json({ data: await profile.createContract(req.auth!, req.body, actor(req)) });
+}));
+
+hrRouter.post('/contract-records/:id/end', requirePermission('hr.manage'), hrDesk, validate({ params: idParamSchema, body: endContractSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await profile.endContract(req.auth!, Number(req.params.id), req.body.reason, actor(req)) });
+}));
+
+hrRouter.post('/contract-records/:id/documents', requirePermission('hr.manage'), hrDesk, validate({ params: idParamSchema, body: fileUploadSchema }), asyncRoute(async (req, res) => {
+  res.status(201).json({ data: await profile.addContractDocument(req.auth!, Number(req.params.id), req.body) });
+}));
+
+hrRouter.get('/contract-records/:id/documents', validate({ params: idParamSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await profile.contractDocuments(req.auth!, Number(req.params.id)) });
+}));
+
+hrRouter.get('/contract-records/:id/documents/:documentId', validate({ params: documentParamSchema }), asyncRoute(async (req, res) => {
+  sendFile(res, await profile.contractDocumentContent(req.auth!, Number(req.params.id), Number(req.params.documentId)));
+}));
+
+hrRouter.get('/letters', requirePermission('hr.view'), hrDesk, asyncRoute(async (_req, res) => {
+  res.json({ data: await profile.listLetters() });
+}));
+
+hrRouter.post('/letters', requirePermission('hr.manage'), hrDesk, validate({ body: letterSchema }), asyncRoute(async (req, res) => {
+  res.status(201).json({ data: await profile.createLetter(req.auth!, req.body, actor(req)) });
+}));
+
+hrRouter.get('/letters/:id', validate({ params: idParamSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await profile.getLetter(req.auth!, Number(req.params.id)) });
+}));
+
+hrRouter.get('/exits', requirePermission('hr.view'), hrDesk, asyncRoute(async (_req, res) => {
+  res.json({ data: await profile.listExits() });
+}));
+
+hrRouter.get('/settings/leave-types', requirePermission('hr.view'), hrDesk, asyncRoute(async (_req, res) => {
+  res.json({ data: await profile.listAllLeaveTypes() });
+}));
+
+hrRouter.post('/settings/leave-types', requirePermission('hr.manage'), hrDesk, validate({ body: leaveTypeSchema }), asyncRoute(async (req, res) => {
+  res.status(201).json({ data: await profile.saveLeaveType(req.auth!, null, req.body, actor(req)) });
+}));
+
+hrRouter.patch('/settings/leave-types/:id', requirePermission('hr.manage'), hrDesk, validate({ params: idParamSchema, body: leaveTypeSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await profile.saveLeaveType(req.auth!, Number(req.params.id), req.body, actor(req)) });
 }));

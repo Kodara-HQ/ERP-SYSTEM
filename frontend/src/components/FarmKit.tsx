@@ -307,7 +307,7 @@ export function PeriodPicker({ value, onChange }: { value: PeriodValue; onChange
   );
 }
 
-function readBase64(file: File): Promise<string> {
+export function readBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');

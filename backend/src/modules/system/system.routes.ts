@@ -111,6 +111,11 @@ notificationsRouter.get('/', asyncRoute(async (req, res) => {
   });
 }));
 
+notificationsRouter.post('/read-all', asyncRoute(async (req, res) => {
+  await pool.query('UPDATE notifications SET is_read = 1, read_at = UTC_TIMESTAMP(3) WHERE user_id = ? AND is_read = 0', [req.auth!.userId]);
+  res.json({ data: { read: true } });
+}));
+
 notificationsRouter.post('/:id/read', asyncRoute(async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {

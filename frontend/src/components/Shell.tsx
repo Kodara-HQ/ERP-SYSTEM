@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { canOpenPath, isSelfServiceOnly, visibleNavigation } from '../lib/navigation';
+import { deskMenu, itemsForPosition, positionLabel, setViewAs, useViewAs, type Position } from '../lib/viewAs';
 import { roleName } from '../lib/roles';
 
 /** Icons and names for menu groups that hold several screens. */
@@ -164,9 +165,16 @@ export function Shell() {
   const permissions = user?.permissions ?? [];
   const workspaces = user?.workspaces ?? [];
   const hasEmployee = user?.employeeId != null;
-  const items = visibleNavigation(permissions, workspaces, hasEmployee, user?.modules);
+  const view = useViewAs(user?.roles);
+  const farm = (user?.modules ?? ['farm']).includes('farm');
+  const items = itemsForPosition(visibleNavigation(permissions, workspaces, hasEmployee, user?.modules), view.current);
   const selfService = isSelfServiceOnly(items);
-  const allowed = canOpenPath(location.pathname, permissions, workspaces, hasEmployee, user?.modules);
+  // The HR desk gets one flat menu in the order HR works; other views keep the grouped menu.
+  const desk = selfService ? null : deskMenu(items, view.current);
+  // A page outside the position being viewed sends you back to that position's dashboard.
+  const inView = location.pathname === '/' || items.some((item) => location.pathname === item.to || (item.to !== '/' && location.pathname.startsWith(`${item.to}/`)))
+    || ['/welcome', '/privacy', '/terms', '/settings'].includes(location.pathname);
+  const allowed = canOpenPath(location.pathname, permissions, workspaces, hasEmployee, user?.modules) && inView;
   const groups = [...new Set(items.map((item) => item.group))];
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => readStored('bajogo.nav.collapsed', {}));
   // The group holding the current page; the longest matching link wins (so /farm/daily belongs to Farm Operations).
@@ -273,12 +281,23 @@ export function Shell() {
         <nav className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="Main menu">
           {narrow ? (
             <div className="space-y-1">
-              {items.map((item) => (
+              {(desk ?? items).map((item) => (
                 <NavLink key={item.to + item.label} to={item.to} end={item.to === '/' || item.end === true} onClick={() => setOpen(false)}
                   title={`${item.group} · ${item.label}`} className={({ isActive }) => railClass(isActive)}>
                   <item.icon size={20} className="shrink-0" />
                   <span className="flex-1 truncate lg:hidden">{item.label}</span>
                   {item.to === '/approvals' && waiting > 0 ? <span className="absolute right-1.5 top-1 h-2.5 w-2.5 rounded-full bg-[#E5484D] ring-2 ring-[#0B1F47]" /> : null}
+                </NavLink>
+              ))}
+            </div>
+          ) : desk ? (
+            <div className="space-y-1">
+              {desk.map((item) => (
+                <NavLink key={item.to + item.label} to={item.to} end={item.end === true} onClick={() => setOpen(false)} className={({ isActive }) => topClass(isActive)}>
+                  <item.icon size={20} className="shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {item.to === '/approvals' ? (waiting > 0 ? <Badge count={waiting} /> : null) : null}
+                  {item.to === '/notifications' ? (unread > 0 ? <Badge count={unread} /> : null) : null}
                 </NavLink>
               ))}
             </div>
@@ -408,6 +427,19 @@ export function Shell() {
             </div>
           )}
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            {view.current ? (
+              <label className="flex items-center gap-2 rounded-xl border border-line bg-white py-1 pl-3 pr-1 shadow-sm" title="See the system as each manager sees it">
+                <span className="hidden text-[11px] font-semibold uppercase tracking-wide text-slate-500 xl:inline">Viewing as</span>
+                <select
+                  className="h-8 cursor-pointer rounded-lg border-0 bg-canvas pl-2 pr-8 text-sm font-semibold text-navy focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                  value={view.current}
+                  onChange={(event) => { setViewAs(event.target.value as Position); navigate('/'); }}
+                  aria-label="View the system as"
+                >
+                  {view.positions.map((item) => <option key={item} value={item}>{`${positionLabel(item, farm)} dashboard`}</option>)}
+                </select>
+              </label>
+            ) : null}
             <div className="relative">
               <button className="relative grid h-9 w-9 cursor-pointer place-items-center rounded-xl text-slate-600 hover:bg-canvas" onClick={() => setNotesOpen((value) => !value)}
                 aria-label={`Notifications, ${unread} unread`} title="Notifications" type="button">
@@ -424,7 +456,7 @@ export function Shell() {
                   <div className="fixed inset-x-3 top-[4.5rem] z-20 flex max-h-[70vh] flex-col rounded-2xl border border-line bg-white shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 shadow-lift">
                     <div className="flex items-center justify-between border-b border-line px-4 py-3">
                       <span className="text-sm font-semibold text-navy">Notifications</span>
-                      <span className="text-xs text-slate-500">{unread} unread</span>
+                      <Link to="/notifications" onClick={() => setNotesOpen(false)} className="text-xs font-semibold text-pine hover:underline">{unread} unread · See all</Link>
                     </div>
                     <div className="overflow-y-auto p-2">
                       {(notes.data?.data ?? []).length === 0 ? <div className="px-2 py-3 text-sm text-slate-500">No notifications.</div> : null}
@@ -454,7 +486,7 @@ export function Shell() {
               </span>
               <span className="hidden min-w-0 text-left leading-tight sm:block">
                 <span className="block truncate text-sm font-semibold text-navy">{displayName}</span>
-                <span className="block max-w-[14rem] truncate text-xs text-slate-500">{selfService ? 'Employee' : roleLabel}</span>
+                <span className="block max-w-[14rem] truncate text-xs text-slate-500">{selfService ? 'Employee' : view.current ? `Viewing as ${positionLabel(view.current, farm)}` : roleLabel}</span>
               </span>
             </Link>
             <button className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl text-slate-600 hover:bg-canvas" title="Sign out" aria-label="Sign out"

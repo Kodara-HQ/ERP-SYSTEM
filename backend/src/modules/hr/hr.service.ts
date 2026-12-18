@@ -41,7 +41,7 @@ async function primaryAssignment(db: Db, employeeId: number) {
   );
 }
 
-async function assertEmployeeAccess(auth: AuthContext, employeeId: number, manage = false): Promise<void> {
+export async function assertEmployeeAccess(auth: AuthContext, employeeId: number, manage = false): Promise<void> {
   if (auth.employeeId === employeeId && !manage) return;
   const visibility = await personnelVisibility(auth);
   const assignment = await queryOne<RowDataPacket>(

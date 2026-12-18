@@ -120,3 +120,60 @@ export const reportQuerySchema = z.object({
   from: date.optional(),
   to: date.optional(),
 });
+
+// ---- HR round 1: profile, contracts, letters, settings ----
+
+export const qualificationSchema = z.object({
+  kind: z.enum(['education', 'qualification', 'skill', 'experience']),
+  title: z.string().trim().min(1).max(180),
+  institution: z.string().trim().max(180).nullable().optional(),
+  level: z.string().trim().max(60).nullable().optional(),
+  yearCompleted: z.number().int().min(1950).max(2100).nullable().optional(),
+});
+
+export const qualificationParamSchema = z.object({ id: z.coerce.number().int().positive(), qualificationId: z.coerce.number().int().positive() });
+export const documentParamSchema = z.object({ id: z.coerce.number().int().positive(), documentId: z.coerce.number().int().positive() });
+
+export const employeeActionSchema = z.object({
+  type: z.enum(['promote', 'transfer', 'suspend', 'reinstate', 'deactivate']),
+  departmentId: z.number().int().positive().optional(),
+  positionId: z.number().int().positive().optional(),
+  branchId: z.number().int().positive().optional(),
+  effectiveDate: date,
+  reason: z.string().trim().min(4, 'Give a short reason.').max(300),
+  basicSalary: z.number().positive().max(100_000_000).optional(),
+});
+
+export const fileUploadSchema = z.object({
+  fileName: z.string().trim().min(1).max(200),
+  contentType: z.string().trim().min(3).max(120),
+  description: z.string().trim().max(300).nullable().optional(),
+  contentBase64: z.string().min(4).max(7_000_000),
+});
+
+export const namedContractSchema = z.object({
+  employeeId: z.number().int().positive(),
+  title: z.string().trim().min(2).max(180),
+  contractType: z.enum(['permanent', 'fixed_term', 'temporary', 'casual', 'intern']),
+  startDate: date,
+  endDate: optionalDate,
+  notes: z.string().trim().max(500).nullable().optional(),
+});
+
+export const endContractSchema = z.object({ reason: z.string().trim().min(4, 'Give a short reason.').max(300) });
+
+export const letterSchema = z.object({
+  employeeId: z.number().int().positive(),
+  letterType: z.enum(['appointment', 'confirmation', 'promotion', 'transfer', 'warning', 'reference', 'termination', 'other']),
+  subject: z.string().trim().min(3).max(200),
+  body: z.string().trim().min(10).max(20_000),
+  issuedOn: date,
+});
+
+export const leaveTypeSchema = z.object({
+  code: z.string().trim().max(30).optional(),
+  name: z.string().trim().min(2).max(120),
+  daysPerYear: z.number().min(0).max(365),
+  paid: z.boolean(),
+  status: z.enum(['active', 'inactive']).optional(),
+});

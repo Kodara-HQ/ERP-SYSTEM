@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useViewAs } from '../lib/viewAs';
 import { DepartmentRegistersPanel } from './ManagementPages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -164,16 +165,31 @@ function greeting() {
 const compact = (value: number) => value.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: 1 });
 const full = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
-function personaFor(data: Data | undefined): Persona {
-  if (!data) return 'staff';
-  if (data.executive) return 'ceo';
-  if (data.finance) return 'finance';
-  if (data.hr) return 'hr';
-  if (data.operations || data.productionDetail) return 'operations';
-  if (data.legal) return 'legal';
-  if (data.procurement || data.inventory) return 'supply';
-  if (data.users || data.departments != null) return 'admin';
-  return 'staff';
+/** Every position whose dashboard this person can see, the one that matches their job first. */
+function personasFor(data: Data | undefined): Persona[] {
+  if (!data) return ['staff'];
+  const list: Persona[] = [];
+  if (data.executive) list.push('ceo');
+  if (data.finance) list.push('finance');
+  if (data.hr) list.push('hr');
+  if (data.operations || data.productionDetail) list.push('operations');
+  if (data.legal) list.push('legal');
+  if (data.procurement || data.inventory) list.push('supply');
+  if (data.users || data.departments != null) list.push('admin');
+  return list.length > 0 ? list : ['staff'];
+}
+
+/**
+ * The dashboard of the position being viewed. An account holding several positions picks one in the
+ * top bar ("Viewing as"); otherwise the dashboard follows what the account can see.
+ */
+export function DashboardPage() {
+  const { user } = useAuth();
+  const summary = useQuery({ queryKey: ['dashboard'], queryFn: () => api<Summary>('/v1/dashboard/summary') });
+  const available = personasFor(summary.data?.data);
+  const view = useViewAs(user?.roles);
+  const persona = view.current && available.includes(view.current as Persona) ? (view.current as Persona) : available[0];
+  return <DashboardBody key={persona} persona={persona} />;
 }
 
 function Panel({ title, note, action, children, className = '' }: { title: string; note?: string; action?: ReactNode; children: ReactNode; className?: string }) {
@@ -220,13 +236,12 @@ const axis = { tick: { fontSize: 12, fill: ink.secondary }, axisLine: false, tic
 const spans: Record<number, string[]> = { 1: ['xl:col-span-12'], 2: ['xl:col-span-7', 'xl:col-span-5'], 3: ['xl:col-span-5', 'xl:col-span-4', 'xl:col-span-3'] };
 const columns: Record<number, string> = { 1: 'grid gap-5', 2: 'grid gap-5 lg:grid-cols-2', 3: 'grid gap-5 lg:grid-cols-2 xl:grid-cols-3' };
 
-export function DashboardPage() {
+function DashboardBody({ persona }: { persona: Persona }) {
   const summary = useQuery({ queryKey: ['dashboard'], queryFn: () => api<Summary>('/v1/dashboard/summary') });
   const data = summary.data?.data;
   const { user } = useAuth();
   const canOpen = (path: string) => canOpenPath(path, user?.permissions ?? [], user?.workspaces ?? [], user?.employeeId != null, user?.modules);
   const [trendView, setTrendView] = useState<'requests' | 'spending'>('requests');
-  const persona = personaFor(data);
   const copy = personas[persona];
   const money = data?.currencyCode ?? '';
   const trend = (data?.approvalTrend ?? []).map((month) => ({ ...month, submitted: month.approved + month.rejected + month.waiting }));

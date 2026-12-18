@@ -50,6 +50,10 @@ import {
   Gauge,
   Users2,
   Wallet,
+  Bell,
+  DoorOpen,
+  FileText,
+  Settings2,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -94,7 +98,10 @@ export const navigation: NavItem[] = [
   { group: 'HR', label: 'Attendance', to: '/hr/attendance', icon: CalendarCheck, permission: 'hr.view', workspace: 'hr' },
   { group: 'HR', label: 'Recruitment', to: '/hr/recruitment', icon: UserPlus, permission: 'hr.view', workspace: 'hr' },
   { group: 'HR', label: 'Lifecycle', to: '/hr/lifecycle', icon: Waypoints, permission: 'hr.view', workspace: 'hr' },
+  { group: 'HR', label: 'Contracts & documents', to: '/hr/contracts', icon: FileText, permission: 'hr.view', workspace: 'hr' },
+  { group: 'HR', label: 'Exit management', to: '/hr/exits', icon: DoorOpen, permission: 'hr.view', workspace: 'hr' },
   { group: 'HR', label: 'Reports', to: '/hr/reports', icon: BarChart3, permission: 'hr.view', workspace: 'hr' },
+  { group: 'HR', label: 'HR settings', to: '/hr/settings', icon: Settings2, permission: 'hr.view', workspace: 'hr' },
   { group: 'Procurement', label: 'Requisitions', to: '/procurement', icon: ShoppingCart, permission: 'procurement.view', workspace: 'procurement', end: true },
   { group: 'Procurement', label: 'Requisitions', to: '/procurement', icon: ShoppingCart, permission: 'procurement.request', workspace: 'procurement', end: true },
   { group: 'Procurement', label: 'Purchase orders', to: '/procurement/orders', icon: Truck, permission: 'procurement.view', workspace: 'procurement' },
@@ -141,6 +148,7 @@ export const navigation: NavItem[] = [
   { group: 'Administration', label: 'Audit log', to: '/admin/audit', icon: ScrollText, permission: 'audit.view', workspace: 'administration' },
   { group: 'Administration', label: 'Modules', to: '/admin/modules', icon: Blocks, permission: 'company.modules', workspace: 'administration' },
   { group: 'Administration', label: 'Plan and billing', to: '/billing', icon: CreditCard, permission: 'users.view', workspace: 'administration' },
+  { group: 'Settings', label: 'Notifications', to: '/notifications', icon: Bell, permission: 'profile.view' },
   { group: 'Settings', label: 'Profile', to: '/settings', icon: UserRound, permission: 'profile.view' },
 ];
 

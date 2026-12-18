@@ -77,6 +77,13 @@ export const employeeUpdateSchema = z.object({
   hireDate: dateSchema,
   employmentStatus: z.enum(['active', 'probation', 'suspended', 'exited']).optional(),
   confidentialityLevel: z.enum(['standard', 'confidential', 'restricted']).optional(),
+  address: blankToNull(300),
+  city: blankToNull(120),
+  emergencyName: blankToNull(160),
+  emergencyPhone: blankToNull(40),
+  nextOfKinName: blankToNull(160),
+  nextOfKinPhone: blankToNull(40),
+  probationEndDate: dateSchema,
 });
 
 export const transferSchema = z.object({

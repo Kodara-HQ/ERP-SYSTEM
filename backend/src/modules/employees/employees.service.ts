@@ -216,8 +216,18 @@ export async function listEmployees(
     `SELECT ${employeeColumns} ${employeeFrom} WHERE ${whereSql} ORDER BY e.last_name, e.first_name LIMIT ${limit} OFFSET ${offset}`,
     params,
   );
+  const salaries = new Map<number, number>();
+  if (rows.length && ['payroll.manage', 'payroll.view', 'payroll.verify'].some((code) => hasPermission(auth, code))) {
+    const ids = rows.map((row) => Number(row.id));
+    const pay = await query<RowDataPacket[]>(
+      pool,
+      `SELECT employee_id, basic_salary, allowances FROM employee_compensation WHERE status = 'active' AND employee_id IN (${ids.map(() => '?').join(', ')})`,
+      ids,
+    );
+    for (const item of pay) salaries.set(Number(item.employee_id), Number(item.basic_salary) + Number(item.allowances));
+  }
   return {
-    data: rows.map((row) => presentEmployee(row, false)),
+    data: rows.map((row) => ({ ...presentEmployee(row, false), monthlySalary: salaries.get(Number(row.id)) ?? null })),
     meta: pageMeta(listQuery, total),
   };
 }
@@ -478,6 +488,13 @@ export async function updateEmployee(auth: AuthContext, id: number, input: Recor
       hireDate: 'hire_date',
       employmentStatus: 'employment_status',
       confidentialityLevel: 'confidentiality_level',
+      address: 'address',
+      city: 'city',
+      emergencyName: 'emergency_name',
+      emergencyPhone: 'emergency_phone',
+      nextOfKinName: 'next_of_kin_name',
+      nextOfKinPhone: 'next_of_kin_phone',
+      probationEndDate: 'probation_end_date',
     };
     for (const [key, column] of Object.entries(mapping)) {
       if (input[key] !== undefined) {

@@ -66,6 +66,12 @@ const HrReportsPage = lazyPage(loadHrPages, 'HrReportsPage');
 const LeavePage = lazyPage(loadHrPages, 'LeavePage');
 const LifecyclePage = lazyPage(loadHrPages, 'LifecyclePage');
 const RecruitmentPage = lazyPage(loadHrPages, 'RecruitmentPage');
+const loadHrRecordsPages = () => import('./pages/HrRecordsPages');
+const ContractsPage = lazyPage(loadHrRecordsPages, 'ContractsPage');
+const ExitsPage = lazyPage(loadHrRecordsPages, 'ExitsPage');
+const HrSettingsPage = lazyPage(loadHrRecordsPages, 'HrSettingsPage');
+const LetterPage = lazyPage(loadHrRecordsPages, 'LetterPage');
+const NotificationsPage = lazyPage(loadHrRecordsPages, 'NotificationsPage');
 const loadFinancePages = () => import('./pages/FinancePages');
 const BudgetsPage = lazyPage(loadFinancePages, 'BudgetsPage');
 const FinanceReportsPage = lazyPage(loadFinancePages, 'FinanceReportsPage');
@@ -110,7 +116,7 @@ const WorkflowsPage = lazyPage(loadWorkflowsPage, 'WorkflowsPage');
 
 /** After the first page is on screen, fetch the other pages quietly so later clicks open at once. */
 export function prefetchPages(): void {
-  for (const load of [loadApprovalsPage, loadAuditPage, loadChangeRequestsPage, loadCompanyPage, loadDashboardPage, loadManagementPages, loadFarmPages, loadFarmPages2, loadEmployeesPage, loadHrPages, loadFinancePages, loadSupplyPages, loadOrganisationPages, loadRolesPage, loadUsersPage, loadLegalPages, loadLegalPage, loadOperationsPage, loadExecutivePage, loadReportsPage, loadPayrollPage, loadSelfServicePages, loadSettingsPage, loadWorkflowsPage]) load().catch(() => undefined);
+  for (const load of [loadApprovalsPage, loadAuditPage, loadChangeRequestsPage, loadCompanyPage, loadDashboardPage, loadManagementPages, loadFarmPages, loadFarmPages2, loadEmployeesPage, loadHrPages, loadHrRecordsPages, loadFinancePages, loadSupplyPages, loadOrganisationPages, loadRolesPage, loadUsersPage, loadLegalPages, loadLegalPage, loadOperationsPage, loadExecutivePage, loadReportsPage, loadPayrollPage, loadSelfServicePages, loadSettingsPage, loadWorkflowsPage]) load().catch(() => undefined);
 }
 
 function Guard({ children }: { children: ReactNode }) {
@@ -166,6 +172,11 @@ export function App() {
         <Route path="/hr/recruitment" element={<RecruitmentPage />} />
         <Route path="/hr/lifecycle" element={<LifecyclePage />} />
         <Route path="/hr/reports" element={<HrReportsPage />} />
+        <Route path="/hr/contracts" element={<ContractsPage />} />
+        <Route path="/hr/exits" element={<ExitsPage />} />
+        <Route path="/hr/settings" element={<HrSettingsPage />} />
+        <Route path="/hr/letters/:id" element={<LetterPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/procurement" element={<RequisitionsPage />} />
         <Route path="/procurement/orders" element={<OrdersPage />} />
         <Route path="/procurement/suppliers" element={<SuppliersPage />} />

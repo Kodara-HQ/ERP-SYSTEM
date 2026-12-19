@@ -62,6 +62,21 @@ export const employeeCreateSchema = z.object({
   assignmentStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   basicSalary: z.number().positive().max(1_000_000_000).nullable().optional(),
   allowances: z.number().min(0).max(1_000_000_000).nullable().optional(),
+  address: blankToNull(300),
+  city: blankToNull(120),
+  region: blankToNull(80),
+  otherPhone: blankToNull(40),
+  emergencyName: blankToNull(160),
+  emergencyPhone: blankToNull(40),
+  emergencyRelationship: blankToNull(60),
+  nextOfKinName: blankToNull(160),
+  nextOfKinPhone: blankToNull(40),
+  nextOfKinRelationship: blankToNull(60),
+  probationEndDate: dateSchema,
+  ssnitNumber: blankToNull(40),
+  tinNumber: blankToNull(40),
+  contractEndDate: dateSchema,
+  createLogin: z.boolean().optional().default(false),
 });
 
 export const employeeUpdateSchema = z.object({
@@ -79,11 +94,17 @@ export const employeeUpdateSchema = z.object({
   confidentialityLevel: z.enum(['standard', 'confidential', 'restricted']).optional(),
   address: blankToNull(300),
   city: blankToNull(120),
+  region: blankToNull(80),
+  otherPhone: blankToNull(40),
   emergencyName: blankToNull(160),
   emergencyPhone: blankToNull(40),
+  emergencyRelationship: blankToNull(60),
   nextOfKinName: blankToNull(160),
   nextOfKinPhone: blankToNull(40),
+  nextOfKinRelationship: blankToNull(60),
   probationEndDate: dateSchema,
+  ssnitNumber: blankToNull(40),
+  tinNumber: blankToNull(40),
 });
 
 export const transferSchema = z.object({

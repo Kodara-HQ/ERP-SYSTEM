@@ -14,6 +14,9 @@ export const employeeParamSchema = z.object({
 
 export const leaveListSchema = z.object({
   employeeId: z.coerce.number().int().positive().optional(),
+  status: z.enum(['pending', 'approved', 'rejected', 'cancelled']).optional(),
+  from: date.optional(),
+  to: date.optional(),
 });
 
 export const leaveWriteSchema = z.object({
@@ -119,6 +122,84 @@ export const onboardingSchema = z.object({
 export const reportQuerySchema = z.object({
   from: date.optional(),
   to: date.optional(),
+});
+
+export const analyticsQuerySchema = z.object({
+  departmentId: z.coerce.number().int().positive().optional(),
+  from: date.optional(),
+  to: date.optional(),
+  format: z.enum(['xlsx', 'pdf']).optional(),
+});
+
+export const analyticsParamSchema = z.object({ name: z.string().trim().min(1).max(40) });
+
+// ---- Recruitment ----
+
+const optionalText = (max: number) => z.string().trim().max(max).nullable().optional().transform((value) => value || null);
+const amount = z.number().min(0).max(100_000_000);
+
+export const requisitionSchema = z.object({
+  departmentId: z.number().int().positive(),
+  positionId: z.number().int().positive(),
+  branchId: z.number().int().positive(),
+  headcount: z.number().int().min(1).max(50),
+  justification: z.string().trim().min(10).max(1000),
+});
+
+export const advertiseSchema = z.object({
+  title: z.string().trim().min(3).max(160),
+  description: z.string().trim().min(10).max(1000),
+  requirements: z.string().trim().min(5).max(2000),
+  salaryMin: amount.nullable().optional(),
+  salaryMax: amount.nullable().optional(),
+  closingDate: date.nullable().optional(),
+  advertisingCost: amount.optional().default(0),
+  agencyCost: amount.optional().default(0),
+});
+
+export const vacancyStatusSchema = z.object({ status: z.enum(['open', 'on_hold', 'closed']) });
+
+export const registerApplicantSchema = z.object({
+  vacancyId: z.number().int().positive(),
+  firstName: z.string().trim().min(1).max(80),
+  lastName: z.string().trim().min(1).max(80),
+  email: z.string().trim().email().max(180).nullable().optional().or(z.literal('')).transform((value) => value || null),
+  phone: optionalText(40),
+  source: optionalText(80),
+  screeningScore: z.number().min(0).max(100).nullable().optional(),
+  notes: optionalText(500),
+});
+
+export const applicantStatusSchema = z.object({
+  status: z.enum(['screened', 'shortlisted', 'rejected', 'withdrawn']),
+  screeningScore: z.number().min(0).max(100).nullable().optional(),
+  notes: optionalText(500),
+});
+
+export const interviewSchema = z.object({
+  scheduledAt: z.string().trim().min(10).max(40),
+  mode: z.enum(['in_person', 'phone', 'video']).default('in_person'),
+  location: optionalText(200),
+  interviewerEmployeeId: z.number().int().positive().nullable().optional(),
+});
+
+export const interviewResultSchema = z.object({
+  score: z.number().min(0).max(100).nullable().optional(),
+  recommendation: z.enum(['hire', 'consider', 'reject']),
+  comments: optionalText(1000),
+});
+
+export const offerSchema = z.object({
+  basicSalary: z.number().positive().max(100_000_000),
+  startDate: date,
+  expiresOn: date.nullable().optional(),
+  employmentType: z.enum(['permanent', 'fixed_term', 'temporary', 'casual', 'intern']).default('permanent'),
+  notes: optionalText(500),
+});
+
+export const offerDecisionSchema = z.object({
+  decision: z.enum(['accepted', 'declined', 'withdrawn']),
+  createLogin: z.boolean().optional().default(false),
 });
 
 // ---- HR round 1: profile, contracts, letters, settings ----

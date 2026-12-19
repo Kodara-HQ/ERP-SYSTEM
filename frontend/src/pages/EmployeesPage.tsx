@@ -45,8 +45,6 @@ export function EmployeesPage() {
   const [status, setStatus] = useState('current');
   const [open, setOpen] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [error, setError] = useState('');
-  const client = useQueryClient();
   const navigate = useNavigate();
   const seesSalary = can('payroll.manage') || can('payroll.view') || can('payroll.verify');
   const employees = useQuery({
@@ -55,34 +53,7 @@ export function EmployeesPage() {
       `/v1/employees?pageSize=200&status=${status}&search=${encodeURIComponent(search)}${departmentId ? `&departmentId=${departmentId}` : ''}`,
     ),
   });
-  const { branches, departments, positions } = useOptions();
-  const form = useForm<Record<string, string>>();
-  const create = useMutation({
-    mutationFn: (values: Record<string, string>) => api('/v1/employees', {
-      method: 'POST',
-      body: JSON.stringify({
-        firstName: values.firstName,
-        lastName: values.lastName,
-        workEmail: values.workEmail || null,
-        phone: values.phone || null,
-        employmentType: values.employmentType,
-        employmentStatus: values.employmentStatus || 'active',
-        confidentialityLevel: values.confidentialityLevel || 'standard',
-        departmentId: Number(values.departmentId),
-        positionId: Number(values.positionId),
-        branchId: Number(values.branchId),
-        assignmentStartDate: values.assignmentStartDate,
-        hireDate: values.assignmentStartDate,
-        ...(values.basicSalary ? { basicSalary: Number(values.basicSalary), allowances: Number(values.allowances || 0) } : {}),
-      }),
-    }),
-    onSuccess: async () => {
-      setOpen(false);
-      form.reset();
-      await client.invalidateQueries({ queryKey: ['employees'] });
-    },
-    onError: (reason) => setError(reason instanceof ApiError ? reason.message : 'The employee could not be registered.'),
-  });
+  const { departments } = useOptions();
   const rows = employees.data?.data ?? [];
   const headers = ['Emp ID', 'Emp name', 'Job', 'Location', 'Hired', 'Status', ...(seesSalary ? ['Salary'] : [])];
 
@@ -94,7 +65,7 @@ export function EmployeesPage() {
         action={can('employees.create') ? (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setImporting(true)}>Import from spreadsheet</Button>
-            <Button onClick={() => { setError(''); setOpen(true); }}>Add employee</Button>
+            <Button onClick={() => setOpen(true)}>Add employee</Button>
           </div>
         ) : null}
       />
@@ -145,35 +116,7 @@ export function EmployeesPage() {
         {employees.isLoading ? <Empty>Loading employees…</Empty> : null}
         {employees.data && rows.length === 0 ? <Empty>No employees match this search.</Empty> : null}
       </div>
-      {open ? (
-        <Modal title="Add employee" wide onClose={() => setOpen(false)}>
-          <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={form.handleSubmit((values) => create.mutate(values))}>
-            {error ? <div className="sm:col-span-2 lg:col-span-3"><ErrorText>{error}</ErrorText></div> : null}
-            <Field label="First name *"><input className={controlClass} {...form.register('firstName', { required: true })} /></Field>
-            <Field label="Last name *"><input className={controlClass} {...form.register('lastName', { required: true })} /></Field>
-            <Field label="Work email"><input className={controlClass} {...form.register('workEmail')} /></Field>
-            <Field label="Phone"><input className={controlClass} {...form.register('phone')} /></Field>
-            <Field label="Branch *"><select className={controlClass} {...form.register('branchId', { required: true })}><option value="">Select</option>{branches.data?.data.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-            <Field label="Department *"><select className={controlClass} {...form.register('departmentId', { required: true })}><option value="">Select</option>{departments.data?.data.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-            <Field label="Position *"><select className={controlClass} {...form.register('positionId', { required: true })}><option value="">Select</option>{positions.data?.data.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
-            <Field label="Start date *"><input className={controlClass} type="date" {...form.register('assignmentStartDate', { required: true })} /></Field>
-            <Field label="Employment type *"><select className={controlClass} {...form.register('employmentType', { required: true })}><option value="permanent">Permanent</option><option value="fixed_term">Fixed term</option><option value="temporary">Temporary</option><option value="casual">Casual</option><option value="intern">Intern</option></select></Field>
-            <Field label="Status"><select className={controlClass} {...form.register('employmentStatus')}><option value="active">Active</option><option value="probation">On probation</option></select></Field>
-            {can('employees.view_confidential') ? <Field label="Confidentiality"><select className={controlClass} {...form.register('confidentialityLevel')}><option value="standard">Standard</option><option value="confidential">Confidential</option><option value="restricted">Restricted</option></select></Field> : null}
-            {can('payroll.manage') ? (
-              <>
-                <Field label="Basic salary (GHS per month)"><input className={controlClass} type="number" min="0.01" step="0.01" inputMode="decimal" {...form.register('basicSalary')} /></Field>
-                <Field label="Allowances (GHS per month)"><input className={controlClass} type="number" min="0" step="0.01" inputMode="decimal" {...form.register('allowances')} /></Field>
-                <p className="sm:col-span-2 lg:col-span-3 -mt-1 text-xs text-slate-500">Optional. You can also set or change the salary later from the employee's profile.</p>
-              </>
-            ) : null}
-            <div className="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={create.isPending}>Save employee</Button>
-            </div>
-          </form>
-        </Modal>
-      ) : null}
+      {open ? <NewEmployeeDialog onClose={() => setOpen(false)} /> : null}
     </section>
   );
 }
@@ -193,6 +136,12 @@ interface Profile extends EmployeeRow {
   nextOfKinName: string | null;
   nextOfKinPhone: string | null;
   probationEndDate: string | null;
+  otherPhone: string | null;
+  region: string | null;
+  emergencyRelationship: string | null;
+  nextOfKinRelationship: string | null;
+  ssnitNumber: string | null;
+  tinNumber: string | null;
   hasPhoto: boolean;
   employmentType: string | null;
   locationName: string | null;
@@ -320,7 +269,7 @@ function Facts({ items }: { items: Array<[string, ReactNode, boolean?]> }) {
       {items.map(([name, value, wide]) => (
         <div key={name} className={wide ? 'col-span-2' : ''}>
           <dt className="text-slate-500">{name}</dt>
-          <dd className="font-semibold text-ink">{value || '—'}</dd>
+          <dd className="break-words font-semibold text-ink">{value || '—'}</dd>
         </div>
       ))}
     </dl>
@@ -335,11 +284,12 @@ function Overview({ record }: { record: Profile }) {
         <Facts items={[
           ['Gender', record.gender ? words(record.gender) : null],
           ['Date of birth', record.dateOfBirth ? day(record.dateOfBirth) : null],
-          ['Phone', record.phone],
+          ['Phone', join(record.phone, record.otherPhone)],
           ['Email', record.workEmail],
-          ['Address', [record.address, record.city].filter(Boolean).join(', ') || null, true],
-          ['Emergency contact', join(record.emergencyName, record.emergencyPhone)],
-          ['Next of kin', join(record.nextOfKinName, record.nextOfKinPhone)],
+          ['Address', [record.address, record.city, record.region].filter(Boolean).join(', ') || null, true],
+          ['Emergency contact', record.emergencyName ? join(record.emergencyName, record.emergencyRelationship, record.emergencyPhone) : record.emergencyPhone],
+          ['Next of kin', record.nextOfKinName ? join(record.nextOfKinName, record.nextOfKinRelationship, record.nextOfKinPhone) : record.nextOfKinPhone],
+          ...(record.ssnitNumber || record.tinNumber ? [['SSNIT number', record.ssnitNumber], ['TIN', record.tinNumber]] as Array<[string, ReactNode]> : []),
         ]} />
       </Card>
       <Card title="Job">
@@ -484,23 +434,31 @@ function EditDetails({ record, onClose }: { record: Profile; onClose: () => void
     { name: 'otherNames', label: 'Other names' },
     { name: 'workEmail', label: 'Work email' },
     { name: 'phone', label: 'Phone' },
+    { name: 'otherPhone', label: 'Other phone' },
     ...(confidential ? [
       { name: 'gender', label: 'Gender', type: 'select' as const, options: [['female', 'Female'], ['male', 'Male'], ['other', 'Other'], ['undisclosed', 'Prefer not to say']].map(([value, text]) => ({ value, label: text })) },
       { name: 'dateOfBirth', label: 'Date of birth', type: 'date' as const },
     ] : []),
     { name: 'address', label: 'Address', wide: true },
     { name: 'city', label: 'City or town' },
+    { name: 'region', label: 'Region', type: 'select', options: ghanaRegions.map((value) => ({ value, label: value })) },
     { name: 'emergencyName', label: 'Emergency contact name' },
     { name: 'emergencyPhone', label: 'Emergency contact phone' },
+    { name: 'emergencyRelationship', label: 'Emergency relationship', type: 'select', options: relationships.map((value) => ({ value, label: value })) },
     { name: 'nextOfKinName', label: 'Next of kin' },
     { name: 'nextOfKinPhone', label: 'Next of kin phone' },
+    { name: 'nextOfKinRelationship', label: 'Next of kin relationship', type: 'select', options: relationships.map((value) => ({ value, label: value })) },
+    // Only people who can see the statutory numbers may change them; a hidden value must not be blanked.
+    ...(confidential || can('payroll.manage') || can('payroll.view') ? [{ name: 'ssnitNumber', label: 'SSNIT number' }, { name: 'tinNumber', label: 'TIN' }] : []),
     { name: 'hireDate', label: 'Date hired', type: 'date' },
     { name: 'probationEndDate', label: 'Probation ends', type: 'date' },
   ];
   const initial: Record<string, unknown> = {
     firstName: record.firstName, lastName: record.lastName, otherNames: (record as { otherNames?: string | null }).otherNames ?? null,
     workEmail: record.workEmail, phone: record.phone, gender: record.gender, dateOfBirth: record.dateOfBirth ? day(record.dateOfBirth) : null,
-    address: record.address, city: record.city, emergencyName: record.emergencyName, emergencyPhone: record.emergencyPhone,
+    address: record.address, city: record.city, region: record.region, otherPhone: record.otherPhone,
+    emergencyRelationship: record.emergencyRelationship, nextOfKinRelationship: record.nextOfKinRelationship,
+    ssnitNumber: record.ssnitNumber, tinNumber: record.tinNumber, emergencyName: record.emergencyName, emergencyPhone: record.emergencyPhone,
     nextOfKinName: record.nextOfKinName, nextOfKinPhone: record.nextOfKinPhone,
     hireDate: record.hireDate ? day(record.hireDate) : null, probationEndDate: record.probationEndDate ? day(record.probationEndDate) : null,
   };
@@ -677,4 +635,160 @@ function SalarySection({ employeeId }: { employeeId: number }) {
 
 function Info({ label, value }: { label: string; value: ReactNode }) {
   return <div className="rounded-2xl border border-line bg-white shadow-sm px-4 py-3"><div className="text-xs uppercase tracking-wide text-slate-500">{label}</div><div className="mt-1 text-sm font-semibold">{value}</div></div>;
+}
+
+// ---- New employee ----------------------------------------------------------------------------
+
+const ghanaRegions = [
+  'Greater Accra', 'Ashanti', 'Central', 'Eastern', 'Western', 'Western North', 'Volta', 'Oti', 'Northern',
+  'Savannah', 'North East', 'Upper East', 'Upper West', 'Bono', 'Bono East', 'Ahafo',
+];
+const relationships = ['Spouse', 'Parent', 'Child', 'Sibling', 'Relative', 'Friend', 'Guardian', 'Other'];
+
+/** Registers an employee with the full record HR keeps, in one landscape form. */
+function NewEmployeeDialog({ onClose }: { onClose: () => void }) {
+  const { can } = useAuth();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const [error, setError] = useState('');
+  const [login, setLogin] = useState<{ employeeId: number; name: string; username: string; temporaryPassword: string } | null>(null);
+  const { branches, departments, positions } = useOptions();
+  const managers = useQuery({ queryKey: ['employees', 'picker'], queryFn: () => api<{ data: EmployeeRow[] }>('/v1/employees?pageSize=200&status=current') });
+  const confidential = can('employees.view_confidential');
+  const canLogin = can('hr.manage') || can('users.manage');
+  const form = useForm<Record<string, string | boolean>>({
+    defaultValues: { city: 'Accra', region: 'Greater Accra', emergencyRelationship: 'Spouse', nextOfKinRelationship: 'Parent', createLogin: false },
+  });
+  const text = (value: string | boolean | undefined) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+  const create = useMutation({
+    mutationFn: (values: Record<string, string | boolean>) => {
+      const hired = String(values.hireDate);
+      return api<{ data: { id: number; firstName: string; lastName: string; login?: { username: string; temporaryPassword: string } } }>('/v1/employees', {
+        method: 'POST',
+        body: JSON.stringify({
+          firstName: text(values.firstName), otherNames: text(values.otherNames), lastName: text(values.lastName),
+          ...(confidential ? { gender: text(values.gender), dateOfBirth: text(values.dateOfBirth) } : {}),
+          workEmail: text(values.workEmail), phone: text(values.phone), otherPhone: text(values.otherPhone),
+          address: text(values.address), city: text(values.city), region: text(values.region),
+          emergencyName: text(values.emergencyName), emergencyPhone: text(values.emergencyPhone), emergencyRelationship: text(values.emergencyName) ? text(values.emergencyRelationship) : null,
+          nextOfKinName: text(values.nextOfKinName), nextOfKinPhone: text(values.nextOfKinPhone), nextOfKinRelationship: text(values.nextOfKinName) ? text(values.nextOfKinRelationship) : null,
+          departmentId: Number(values.departmentId), positionId: Number(values.positionId), branchId: Number(values.branchId),
+          employmentType: values.employmentType, employmentStatus: text(values.probationEndDate) ? 'probation' : 'active',
+          supervisorEmployeeId: values.supervisorEmployeeId ? Number(values.supervisorEmployeeId) : null,
+          assignmentStartDate: hired, hireDate: hired, probationEndDate: text(values.probationEndDate), contractEndDate: text(values.contractEndDate),
+          ...(can('payroll.manage') && text(values.basicSalary) ? { basicSalary: Number(values.basicSalary) } : {}),
+          ssnitNumber: text(values.ssnitNumber), tinNumber: text(values.tinNumber),
+          createLogin: canLogin && values.createLogin === true,
+        }),
+      });
+    },
+    onSuccess: async (response) => {
+      await client.invalidateQueries({ queryKey: ['employees'] });
+      const created = response.data;
+      if (created.login) {
+        setLogin({ employeeId: created.id, name: `${created.firstName} ${created.lastName}`, ...created.login });
+      } else {
+        onClose();
+        navigate(`/employees/${created.id}`);
+      }
+    },
+    onError: (reason) => setError(reason instanceof ApiError ? reason.message : 'The employee could not be registered.'),
+  });
+
+  if (login) {
+    return (
+      <Modal title="Sign-in created" onClose={() => { onClose(); navigate(`/employees/${login.employeeId}`); }}>
+        <div className="grid gap-3 text-sm">
+          <p>{login.name} can now sign in to the employee self-service portal. Give them these details in person. The password is shown only this once, and they must change it when they first sign in.</p>
+          <div className="grid gap-2 rounded-xl border border-line bg-canvas p-4">
+            <div><span className="text-slate-500">Username</span><div className="font-mono text-base font-semibold">{login.username}</div></div>
+            <div><span className="text-slate-500">Temporary password</span><div className="select-all font-mono text-base font-semibold">{login.temporaryPassword}</div></div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => navigator.clipboard?.writeText(`${login.username}\n${login.temporaryPassword}`)}>Copy</Button>
+            <Button type="button" onClick={() => { onClose(); navigate(`/employees/${login.employeeId}`); }}>Done</Button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
+  const full = 'sm:col-span-2 lg:col-span-3';
+  const section = (title: string) => <h3 className={`${full} mt-2 border-b border-line pb-1 text-xs font-bold uppercase tracking-[0.12em] text-slate-500`}>{title}</h3>;
+  const input = (name: string, label: string, options: { type?: string; required?: boolean; wide?: boolean } = {}) => (
+    <div className={options.wide ? full : ''}>
+      <Field label={`${label}${options.required ? ' *' : ''}`}>
+        <input className={controlClass} type={options.type ?? 'text'} {...form.register(name, { required: options.required })} />
+      </Field>
+    </div>
+  );
+  const select = (name: string, label: string, choices: Array<{ value: string | number; label: string }>, options: { required?: boolean; blank?: string } = {}) => (
+    <Field label={`${label}${options.required ? ' *' : ''}`}>
+      <select className={controlClass} {...form.register(name, { required: options.required })}>
+        <option value="">{options.blank ?? 'Select'}</option>
+        {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+      </select>
+    </Field>
+  );
+  const plain = (values: string[]) => values.map((value) => ({ value, label: value }));
+
+  return (
+    <Modal title="New employee" wide onClose={onClose}>
+      <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={form.handleSubmit((values) => { setError(''); create.mutate(values); })}>
+        {error ? <div className={full}><ErrorText>{error}</ErrorText></div> : null}
+        {section('Personal details')}
+        {input('firstName', 'First name', { required: true })}
+        {input('otherNames', 'Middle name')}
+        {input('lastName', 'Last name', { required: true })}
+        {confidential ? select('gender', 'Gender', [{ value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }, { value: 'other', label: 'Other' }, { value: 'undisclosed', label: 'Prefer not to say' }]) : null}
+        {confidential ? input('dateOfBirth', 'Date of birth', { type: 'date' }) : null}
+        {input('workEmail', 'Email', { type: 'email' })}
+        {input('phone', 'Phone', { type: 'tel' })}
+        {input('otherPhone', 'Other phone', { type: 'tel' })}
+        {input('address', 'Address')}
+        {input('city', 'City')}
+        {select('region', 'Region', plain(ghanaRegions))}
+
+        {section('Emergency contact and next of kin')}
+        {input('emergencyName', 'Emergency contact')}
+        {input('emergencyPhone', 'Emergency phone', { type: 'tel' })}
+        {select('emergencyRelationship', 'Emergency relationship', plain(relationships))}
+        {input('nextOfKinName', 'Next of kin')}
+        {input('nextOfKinPhone', 'Next of kin phone', { type: 'tel' })}
+        {select('nextOfKinRelationship', 'Next of kin relationship', plain(relationships))}
+
+        {section('Job')}
+        {select('departmentId', 'Department', (departments.data?.data ?? []).map((item) => ({ value: item.id, label: item.name ?? item.code })), { required: true })}
+        {select('positionId', 'Job title', (positions.data?.data ?? []).map((item) => ({ value: item.id, label: item.title ?? item.code })), { required: true })}
+        {select('employmentType', 'Employment type', [
+          { value: 'permanent', label: 'Permanent' }, { value: 'fixed_term', label: 'Fixed term' }, { value: 'temporary', label: 'Temporary' },
+          { value: 'casual', label: 'Casual' }, { value: 'intern', label: 'Internship' },
+        ], { required: true })}
+        {select('branchId', 'Location', (branches.data?.data ?? []).map((item) => ({ value: item.id, label: item.name ?? item.code })), { required: true })}
+        {select('supervisorEmployeeId', 'Reporting manager', (managers.data?.data ?? []).map((item) => ({ value: item.id, label: `${item.firstName} ${item.lastName}` })), { blank: 'None' })}
+        {input('hireDate', 'Employment date', { type: 'date', required: true })}
+        {input('probationEndDate', 'Probation ends', { type: 'date' })}
+        {input('contractEndDate', 'Contract end', { type: 'date' })}
+
+        {section('Pay and statutory numbers')}
+        {can('payroll.manage') ? input('basicSalary', 'Basic salary (GHS)', { type: 'number' }) : null}
+        {input('ssnitNumber', 'SSNIT number')}
+        {input('tinNumber', 'TIN')}
+
+        {canLogin ? (
+          <label className={`${full} mt-1 flex items-center gap-2 text-sm font-semibold text-slate-700`}>
+            <input type="checkbox" className="h-4 w-4" {...form.register('createLogin')} />
+            Create a sign-in and show the temporary password once
+          </label>
+        ) : null}
+        <p className={`${full} -mt-1 text-xs text-slate-500`}>
+          The sign-in gives the employee self-service only (their own leave, payslips and profile). It needs an email address. Set a probation end date to start them on probation. Leave the contract end blank for an open-ended contract.
+        </p>
+        <div className={`${full} flex justify-end gap-2`}>
+          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={create.isPending}>{create.isPending ? 'Saving…' : 'Save employee'}</Button>
+        </div>
+      </form>
+    </Modal>
+  );
 }

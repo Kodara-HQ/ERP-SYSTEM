@@ -170,7 +170,7 @@ export function DataTable<T extends object>({ rows, columns, search, filters = [
 }
 
 export interface FieldDef {
-  name: string; label: string; type?: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'checkbox';
+  name: string; label: string; type?: 'text' | 'textarea' | 'number' | 'date' | 'datetime-local' | 'select' | 'checkbox';
   options?: Array<{ value: string | number; label: string }>; required?: boolean; help?: string; step?: string; wide?: boolean;
 }
 

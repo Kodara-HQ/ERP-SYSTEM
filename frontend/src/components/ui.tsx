@@ -171,7 +171,7 @@ export function Stat({ label, value, hint }: { label: ReactNode; value: ReactNod
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readonly T[] | { value: T; label: ReactNode }[]; value: T; onChange: (value: T) => void }) {
   const list = (tabs as readonly (T | { value: T; label: ReactNode })[]).map((tab) => (typeof tab === 'string' ? { value: tab, label: tab } : tab));
   return (
-    <div className="mb-4 flex gap-1 overflow-x-auto border-b border-line" role="tablist">
+    <div className="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist">
       {list.map((tab) => (
         <button
           key={tab.value}

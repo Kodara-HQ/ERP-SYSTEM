@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import type { Request } from 'express';
 import type { RowDataPacket } from '../../database/rows';
 import { pool } from '../../database/pool';
@@ -10,6 +11,7 @@ import { personnelVisibility } from '../../services/workspaces';
 import { nextReference, requireCompanyId } from '../../services/companyContext';
 import type { AuthContext } from '../../types/auth';
 import { HttpError, notFound } from '../../utils/httpError';
+import { hashPassword } from '../../utils/password';
 import { addDays, likeTerm, limitOffset, pageMeta, todayIso, type PageQuery } from '../../utils/pagination';
 
 type Actor = { userId: number; ipAddress: string | null; userAgent: string | null };
@@ -375,6 +377,21 @@ export type EmployeeCreateInput = AssignmentInput & {
   hireDate?: string | null;
   employmentStatus: string;
   employmentType: string;
+  address?: string | null;
+  city?: string | null;
+  region?: string | null;
+  otherPhone?: string | null;
+  emergencyName?: string | null;
+  emergencyPhone?: string | null;
+  emergencyRelationship?: string | null;
+  nextOfKinName?: string | null;
+  nextOfKinPhone?: string | null;
+  nextOfKinRelationship?: string | null;
+  probationEndDate?: string | null;
+  ssnitNumber?: string | null;
+  tinNumber?: string | null;
+  contractEndDate?: string | null;
+  createLogin?: boolean;
   confidentialityLevel: string;
   assignmentStartDate: string;
   basicSalary?: number | null;
@@ -382,7 +399,47 @@ export type EmployeeCreateInput = AssignmentInput & {
 };
 
 export async function createEmployee(auth: AuthContext, input: EmployeeCreateInput, actor: Actor) {
-  return withTransaction((connection) => insertEmployee(connection, auth, input, actor));
+  if (input.createLogin && !hasPermission(auth, 'users.manage') && !hasPermission(auth, 'hr.manage')) {
+    throw new HttpError(403, 'Only HR or a system administrator can create a sign-in.', 'FORBIDDEN');
+  }
+  return withTransaction(async (connection) => {
+    const employee = await insertEmployee(connection, auth, input, actor);
+    if (!input.createLogin) return employee;
+    const login = await createEmployeeLogin(connection, employee.id, input.workEmail ?? input.personalEmail ?? null, actor);
+    return { ...employee, login };
+  });
+}
+
+/**
+ * A self-service sign-in for a new employee: the EMPLOYEE role only, and a temporary password that is
+ * shown once and must be changed at first sign-in. Other roles are still granted by the system administrator.
+ */
+async function createEmployeeLogin(connection: Db, employeeId: number, email: string | null, actor: Actor) {
+  if (!email) throw new HttpError(422, 'Add an email address to create a sign-in.', 'EMAIL_REQUIRED');
+  if (await scalar(connection, 'SELECT COUNT(*) FROM users WHERE LOWER(email) = LOWER(?)', [email])) {
+    throw new HttpError(409, 'Another sign-in already uses this email address.', 'EMAIL_TAKEN');
+  }
+  const role = await queryOne<RowDataPacket>(connection, `SELECT id FROM roles WHERE code = 'EMPLOYEE' AND status = 'active'`);
+  if (!role) throw new HttpError(409, 'The Employee role is not set up for this company.', 'ROLE_MISSING');
+  const base = (email.split('@')[0] ?? '').toLowerCase().replace(/[^a-z0-9._-]+/g, '.').replace(/^[._-]+|[._-]+$/g, '').slice(0, 50) || `employee${employeeId}`;
+  let username = base;
+  for (let suffix = 2; await scalar(connection, 'SELECT COUNT(*) FROM users WHERE username = ?', [username]); suffix += 1) {
+    username = `${base}${suffix}`;
+  }
+  const temporaryPassword = `${randomBytes(12).toString('base64url')}-Aa9`;
+  const created = await execute(
+    connection,
+    `INSERT INTO users (employee_id, username, email, password_hash, status, must_change_password, password_changed_at)
+     VALUES (?, ?, ?, ?, 'active', 1, UTC_TIMESTAMP(3))`,
+    [employeeId, username, email, await hashPassword(temporaryPassword)],
+  );
+  await execute(connection, `INSERT INTO user_roles (user_id, role_id, scope_type, assigned_by) VALUES (?, ?, 'global', ?)`, [created.insertId, role.id, actor.userId]);
+  await writeAudit(connection, {
+    userId: actor.userId, action: 'user.create', module: 'users', entityType: 'user', entityId: created.insertId,
+    newValue: { username, email, employeeId, role: 'EMPLOYEE', createdWith: 'employee registration' },
+    ipAddress: actor.ipAddress, userAgent: actor.userAgent,
+  });
+  return { userId: created.insertId, username, temporaryPassword };
 }
 
 /** Registers one employee inside the caller's transaction. Shared by the form and the spreadsheet import. */
@@ -431,6 +488,27 @@ export async function insertEmployee(connection: Db, auth: AuthContext, input: E
       [employeeId, input.employmentType, input.hireDate ?? input.assignmentStartDate, actor.userId],
     );
     await insertAssignment(connection, employeeId, placement, actor);
+    await execute(
+      connection,
+      `UPDATE employees SET address = ?, city = ?, region = ?, other_phone = ?, emergency_name = ?, emergency_phone = ?, emergency_relationship = ?,
+         next_of_kin_name = ?, next_of_kin_phone = ?, next_of_kin_relationship = ?, probation_end_date = ?, ssnit_number = ?, tin_number = ?
+       WHERE id = ?`,
+      [
+        input.address ?? null, input.city ?? null, input.region ?? null, input.otherPhone ?? null,
+        input.emergencyName ?? null, input.emergencyPhone ?? null, input.emergencyRelationship ?? null,
+        input.nextOfKinName ?? null, input.nextOfKinPhone ?? null, input.nextOfKinRelationship ?? null,
+        input.probationEndDate ?? null, input.ssnitNumber ?? null, input.tinNumber ?? null, employeeId,
+      ],
+    );
+    if (input.contractEndDate) {
+      const start = input.hireDate ?? input.assignmentStartDate;
+      if (input.contractEndDate < start) throw new HttpError(422, 'The contract must end after the employment date.', 'INVALID_DATES');
+      await execute(
+        connection,
+        `INSERT INTO employment_contracts (employee_id, title, contract_type, start_date, end_date, created_by) VALUES (?, ?, ?, ?, ?, ?)`,
+        [employeeId, `${input.employmentType.replace('_', '-').replace(/^./, (letter) => letter.toUpperCase())} contract`, input.employmentType, start, input.contractEndDate, actor.userId],
+      );
+    }
     if (input.supervisorEmployeeId) {
       await execute(
         connection,
@@ -495,6 +573,12 @@ export async function updateEmployee(auth: AuthContext, id: number, input: Recor
       nextOfKinName: 'next_of_kin_name',
       nextOfKinPhone: 'next_of_kin_phone',
       probationEndDate: 'probation_end_date',
+      region: 'region',
+      otherPhone: 'other_phone',
+      emergencyRelationship: 'emergency_relationship',
+      nextOfKinRelationship: 'next_of_kin_relationship',
+      ssnitNumber: 'ssnit_number',
+      tinNumber: 'tin_number',
     };
     for (const [key, column] of Object.entries(mapping)) {
       if (input[key] !== undefined) {

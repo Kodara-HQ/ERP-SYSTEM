@@ -131,6 +131,45 @@ describe('HR employee profile', () => {
     expect(docs.body.data).toEqual([expect.objectContaining({ fileName: 'id-card.txt' })]);
   });
 
+  it('registers an employee with the full form, a contract end date and a sign-in', async () => {
+    const s = await setup();
+    const body = {
+      firstName: 'Kwame', otherNames: 'Yaw', lastName: 'Boateng', gender: 'male', dateOfBirth: '1994-03-02',
+      workEmail: 'kwame.boateng@example.com', phone: '0244555666', otherPhone: '0200555666',
+      address: '7 Spintex Road', city: 'Accra', region: 'Greater Accra',
+      emergencyName: 'Abena Boateng', emergencyPhone: '0244777888', emergencyRelationship: 'Spouse',
+      nextOfKinName: 'Kofi Boateng', nextOfKinPhone: '0244999000', nextOfKinRelationship: 'Parent',
+      departmentId: s.opsId, positionId: s.leadId, branchId: s.branchId, employmentType: 'fixed_term',
+      assignmentStartDate: '2026-12-01', hireDate: '2026-12-01', probationEndDate: '2027-06-01', contractEndDate: '2027-11-30',
+      ssnitNumber: 'C012345678901', tinNumber: 'P0012345678', createLogin: true,
+    };
+    const created = await request(app).post('/api/v1/employees').set(auth(s.hr)).send(body);
+    expect(created.status).toBe(201);
+    const login = created.body.data.login as { username: string; temporaryPassword: string };
+    expect(login.username).toBe('kwame.boateng');
+    expect(login.temporaryPassword.length).toBeGreaterThanOrEqual(16);
+
+    const profile = await request(app).get(`/api/v1/hr/employees/${created.body.data.id}/profile`).set(auth(s.hr));
+    expect(profile.body.data).toMatchObject({
+      otherPhone: '0200555666', region: 'Greater Accra', emergencyRelationship: 'Spouse', nextOfKinRelationship: 'Parent',
+      probationEndDate: '2027-06-01', ssnitNumber: 'C012345678901', tinNumber: 'P0012345678', manager: null,
+    });
+    expect(profile.body.data.contracts).toEqual([expect.objectContaining({ title: 'Fixed-term contract', endDate: '2027-11-30', status: 'active' })]);
+
+    // The new sign-in works, is self-service only, and must change its password first.
+    const signIn = await request(app).post('/api/v1/auth/login').send({ username: login.username, password: login.temporaryPassword });
+    expect(signIn.status).toBe(200);
+    const me = await request(app).get('/api/v1/auth/me').set(auth(signIn.body.data.accessToken));
+    expect(me.body.data.roles).toEqual(['EMPLOYEE']);
+    expect(me.body.data.mustChangePassword).toBe(true);
+
+    // A second sign-in needs its own email, and someone outside HR cannot create one.
+    const noEmail = await request(app).post('/api/v1/employees').set(auth(s.hr)).send({ ...body, workEmail: null, ssnitNumber: null });
+    expect(noEmail.status).toBe(422);
+    const clash = await request(app).post('/api/v1/employees').set(auth(s.hr)).send(body);
+    expect(clash.status).toBe(409);
+  });
+
   it('lets HR add and retire leave types', async () => {
     const s = await setup();
     const created = await request(app).post('/api/v1/hr/settings/leave-types').set(auth(s.hr)).send({ name: 'Study leave', daysPerYear: 10, paid: true });

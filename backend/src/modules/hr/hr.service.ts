@@ -89,6 +89,7 @@ function mapLeave(row: RowDataPacket) {
     id: Number(row.id),
     employeeId: Number(row.employee_id),
     employeeName: row.employee_name ?? null,
+    employeeNumber: row.employee_number ?? null,
     leaveType: row.leave_type,
     leaveTypeCode: row.leave_code,
     startDate: String(row.start_date).slice(0, 10),
@@ -108,7 +109,8 @@ const leaveFrom = `
   LEFT JOIN approval_requests ar ON ar.id = lr.approval_request_id
 `;
 
-export async function listLeave(auth: AuthContext, employeeId?: number) {
+export async function listLeave(auth: AuthContext, filters: { employeeId?: number; status?: string; from?: string; to?: string } = {}) {
+  const { employeeId } = filters;
   const where = ['1 = 1'];
   const params: unknown[] = [];
   const visibility = await personnelVisibility(auth);
@@ -121,12 +123,21 @@ export async function listLeave(auth: AuthContext, employeeId?: number) {
     where.push('lr.employee_id = ?');
     params.push(employeeId);
   }
+  if (filters.status === 'pending') where.push(`lr.status IN ('draft', 'submitted', 'returned')`);
+  else if (filters.status) {
+    where.push('lr.status = ?');
+    params.push(filters.status);
+  }
+  if (filters.from && filters.to) {
+    where.push('lr.start_date <= ? AND lr.end_date >= ?');
+    params.push(filters.to, filters.from);
+  }
   const rows = await query<RowDataPacket[]>(
     pool,
-    `SELECT lr.*, lt.name AS leave_type, lt.code AS leave_code, CONCAT(e.first_name, ' ', e.last_name) AS employee_name, ar.reference_number
+    `SELECT lr.*, lt.name AS leave_type, lt.code AS leave_code, CONCAT(e.first_name, ' ', e.last_name) AS employee_name, e.employee_number, ar.reference_number
      ${leaveFrom}
      LEFT JOIN employee_assignments ea ON ea.employee_id = lr.employee_id AND ea.is_primary = 1 AND ea.end_date IS NULL
-     WHERE ${where.join(' AND ')} ORDER BY lr.start_date DESC LIMIT 100`,
+     WHERE ${where.join(' AND ')} ORDER BY lr.start_date DESC LIMIT 300`,
     params,
   );
   return rows.map(mapLeave);

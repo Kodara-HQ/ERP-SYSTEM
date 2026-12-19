@@ -51,6 +51,17 @@ import {
   onboardingSchema,
   promotionSchema,
   reportQuerySchema,
+  analyticsParamSchema,
+  analyticsQuerySchema,
+  advertiseSchema,
+  applicantStatusSchema,
+  interviewResultSchema,
+  interviewSchema,
+  offerDecisionSchema,
+  offerSchema,
+  registerApplicantSchema,
+  requisitionSchema,
+  vacancyStatusSchema,
   trainingSchema,
   vacancyWriteSchema,
   documentParamSchema,
@@ -64,6 +75,8 @@ import {
   qualificationSchema,
 } from './hr.schema';
 import * as profile from './hr.profile';
+import * as recruitment from './hr.recruitment';
+import { reportCatalog, reportToTable, runReport } from './hr.reports';
 
 export const hrRouter = Router();
 hrRouter.use(requireAuth);
@@ -86,8 +99,7 @@ hrRouter.get('/leave-types', requirePermission('leave.apply', 'hr.view'), asyncR
 }));
 
 hrRouter.get('/leave', requirePermission('leave.apply', 'hr.view'), validate({ query: leaveListSchema }), asyncRoute(async (req, res) => {
-  const query = req.query as unknown as { employeeId?: number };
-  res.json({ data: await listLeave(req.auth!, query.employeeId) });
+  res.json({ data: await listLeave(req.auth!, req.query as never) });
 }));
 
 hrRouter.get('/leave/balances', requirePermission('leave.apply', 'hr.view'), validate({ query: leaveListSchema }), asyncRoute(async (req, res) => {
@@ -215,6 +227,72 @@ hrRouter.get('/reports.pdf', requirePermission('hr.view'), hrDesk, validate({ qu
 hrRouter.get('/reports', requirePermission('hr.view'), hrDesk, validate({ query: reportQuerySchema }), asyncRoute(async (req, res) => {
   const range = reportRange(req.query as { from?: string; to?: string });
   res.json({ data: { ...await hrSummary(req.auth!, range.from, range.to), from: range.from, to: range.to } });
+}));
+
+hrRouter.get('/analytics', requirePermission('hr.view'), hrDesk, asyncRoute(async (req, res) => {
+  res.json({ data: reportCatalog(req.auth!) });
+}));
+
+hrRouter.get('/analytics/:name', requirePermission('hr.view'), hrDesk, validate({ params: analyticsParamSchema, query: analyticsQuerySchema }), asyncRoute(async (req, res) => {
+  const filters = req.query as { departmentId?: number; from?: string; to?: string; format?: 'xlsx' | 'pdf' };
+  const report = await runReport(req.auth!, String(req.params.name), filters);
+  if (!filters.format) {
+    res.json({ data: report });
+    return;
+  }
+  const range = [filters.from, filters.to].filter(Boolean).join(' to ');
+  await sendReport(res, filters.format, `hr-${report.name}`, range ? `${report.title}, ${range}` : report.title, [reportToTable(report)]);
+}));
+
+// ---- Recruitment: requisition, vacancy, applicants, interviews, offers ----
+
+hrRouter.get('/recruitment', requirePermission('hr.view'), hrDesk, asyncRoute(async (req, res) => {
+  res.json({ data: await recruitment.listRecruitment(req.auth!) });
+}));
+
+hrRouter.get('/recruitment/metrics', requirePermission('hr.view'), hrDesk, asyncRoute(async (req, res) => {
+  res.json({ data: await recruitment.recruitmentMetrics(req.auth!) });
+}));
+
+hrRouter.post('/recruitment/requisitions', requirePermission('hr.manage'), hrDesk, validate({ body: requisitionSchema }), asyncRoute(async (req, res) => {
+  res.status(201).json({ data: await recruitment.createRequisition(req.auth!, req.body, actor(req)) });
+}));
+
+hrRouter.post('/recruitment/vacancies/:id/advertise', requirePermission('hr.manage'), hrDesk, validate({ params: idParamSchema, body: advertiseSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await recruitment.advertiseVacancy(req.auth!, Number(req.params.id), req.body, actor(req)) });
+}));
+
+hrRouter.post('/recruitment/vacancies/:id/status', requirePermission('hr.manage'), hrDesk, validate({ params: idParamSchema, body: vacancyStatusSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await recruitment.setVacancyStatus(req.auth!, Number(req.params.id), req.body.status, actor(req)) });
+}));
+
+hrRouter.get('/recruitment/applicants', requirePermission('hr.manage'), hrDesk, asyncRoute(async (req, res) => {
+  const vacancyId = Number(req.query.vacancyId) || undefined;
+  res.json({ data: await recruitment.listAllApplicants(req.auth!, vacancyId) });
+}));
+
+hrRouter.post('/recruitment/applicants', requirePermission('hr.manage'), hrDesk, validate({ body: registerApplicantSchema }), asyncRoute(async (req, res) => {
+  res.status(201).json({ data: await recruitment.registerApplicant(req.auth!, req.body, actor(req)) });
+}));
+
+hrRouter.post('/recruitment/applicants/:id/status', requirePermission('hr.manage'), hrDesk, validate({ params: idParamSchema, body: applicantStatusSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await recruitment.setApplicantStatus(req.auth!, Number(req.params.id), req.body, actor(req)) });
+}));
+
+hrRouter.post('/recruitment/applicants/:id/interviews', requirePermission('hr.manage'), hrDesk, validate({ params: idParamSchema, body: interviewSchema }), asyncRoute(async (req, res) => {
+  res.status(201).json({ data: await recruitment.scheduleInterview(req.auth!, Number(req.params.id), req.body, actor(req)) });
+}));
+
+hrRouter.post('/recruitment/interviews/:id/result', requirePermission('hr.manage'), hrDesk, validate({ params: idParamSchema, body: interviewResultSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await recruitment.recordInterviewResult(req.auth!, Number(req.params.id), req.body, actor(req)) });
+}));
+
+hrRouter.post('/recruitment/applicants/:id/offers', requirePermission('hr.manage'), hrDesk, validate({ params: idParamSchema, body: offerSchema }), asyncRoute(async (req, res) => {
+  res.status(201).json({ data: await recruitment.makeOffer(req.auth!, Number(req.params.id), req.body, actor(req)) });
+}));
+
+hrRouter.post('/recruitment/offers/:id/decision', requirePermission('hr.manage'), hrDesk, validate({ params: idParamSchema, body: offerDecisionSchema }), asyncRoute(async (req, res) => {
+  res.json({ data: await recruitment.respondToOffer(req.auth!, Number(req.params.id), req.body, actor(req)) });
 }));
 
 // ---- HR round 1: employee profile, contracts and letters, exits, settings ----
